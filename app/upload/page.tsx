@@ -540,7 +540,7 @@ const Upload = () => {
                             </label>
                         :
                             <aside className="mx-auto w-full max-w-[260px] lg:mx-0 lg:sticky lg:top-[84px]">
-                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                                <div className="relative aspect-[473/990] w-full shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
                                     {isUploading ? (
                                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
@@ -553,21 +553,23 @@ const Upload = () => {
                                     </div>
                                 ) : null}
 
-                                <video
-                                    ref={videoPreviewRef}
-                                    autoPlay
-                                    loop
-                                    playsInline
-                                    muted={isPreviewMuted}
-                                    preload="metadata"
-                                    className="absolute inset-[13px] z-10 h-[calc(100%-26px)] w-[calc(100%-26px)] rounded-[22px] object-cover"
-                                    src={videoDisplay}
-                                />
-                                <img
-                                    className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
-                                    src="/images/mobile-case.png"
-                                    alt=""
-                                />
+                                    <div className="absolute inset-x-[3.2%] bottom-[3.1%] top-[3.1%] z-10 overflow-hidden rounded-[28px] bg-black">
+                                        <video
+                                            ref={videoPreviewRef}
+                                            autoPlay
+                                            loop
+                                            playsInline
+                                            muted={isPreviewMuted}
+                                            preload="metadata"
+                                            className="h-full w-full object-cover"
+                                            src={videoDisplay}
+                                        />
+                                    </div>
+                                    <img
+                                        className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
+                                        src="/images/mobile-case.png"
+                                        alt=""
+                                    />
                                 </div>
 
                                 <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
@@ -680,7 +682,7 @@ const Upload = () => {
                             </label>
                         :
                             <aside className="mx-auto w-full max-w-[260px] lg:mx-0 lg:sticky lg:top-[84px]">
-                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                                <div className="relative aspect-[473/990] w-full shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
                                     {isUploading ? (
                                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
@@ -693,18 +695,22 @@ const Upload = () => {
                                     </div>
                                 ) : null}
 
-                                <ImageSlideshow
-                                    imageUrls={imageDisplays}
-                                    audioUrl={audioDisplay}
-                                    className="absolute inset-[13px] z-10 h-[calc(100%-26px)] w-[calc(100%-26px)] rounded-[22px]"
-                                    imageClassName="rounded-[22px] object-cover"
-                                    altPrefix="Upload preview image"
-                                />
-                                <img
-                                    className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
-                                    src="/images/mobile-case.png"
-                                    alt=""
-                                />
+                                    <div className="absolute inset-x-[3.2%] bottom-[3.1%] top-[3.1%] z-10 overflow-hidden rounded-[28px] bg-black">
+                                        <ImageSlideshow
+                                            imageUrls={imageDisplays}
+                                            audioUrl={audioDisplay}
+                                            className="h-full w-full"
+                                            imageClassName="object-cover"
+                                            altPrefix="Upload preview image"
+                                            showControls={false}
+                                            showDots={false}
+                                        />
+                                    </div>
+                                    <img
+                                        className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
+                                        src="/images/mobile-case.png"
+                                        alt=""
+                                    />
                                 </div>
 
                                 <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
