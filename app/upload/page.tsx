@@ -1,9 +1,9 @@
 "use client"
 
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { AiOutlineCheckCircle } from "react-icons/ai"
-import { BiImageAdd, BiLoaderCircle, BiSolidCloudUpload, BiVideoPlus } from "react-icons/bi"
+import { BiImageAdd, BiLoaderCircle, BiSolidCloudUpload, BiVideoPlus, BiVolumeFull, BiVolumeMute } from "react-icons/bi"
 import { ImMusic } from "react-icons/im"
 import { MdOutlineClosedCaption } from "react-icons/md"
 import { PiKnifeLight } from 'react-icons/pi'
@@ -13,15 +13,15 @@ import { useUser } from '../context/user'
 import useCreatePost from '../hooks/useCreatePost'
 import UploadLayout from '../layouts/UploadLayout'
 import { UploadError } from '../types'
-import { MAX_IMAGE_UPLOAD_COUNT, UploadPostMedia } from '../utils/postMedia'
 import {
     hasVttExtension,
     isWebVtt,
     MAX_CAPTION_FILE_BYTES,
     MAX_CAPTION_FILE_LABEL,
 } from '../utils/captionFile'
-import { showToast } from '../utils/toast'
 import { captureVideoFrame, readVideoMetadata, type VideoMetadata } from '../utils/posterFrame'
+import { MAX_IMAGE_UPLOAD_COUNT, UploadPostMedia } from '../utils/postMedia'
+import { showToast } from '../utils/toast'
 
 type UploadMode = 'video' | 'images'
 
@@ -55,6 +55,8 @@ const Upload = () => {
     const [coverOptions, setCoverOptions] = useState<Array<{ file: File; url: string }>>([]);
     const [coverIndex, setCoverIndex] = useState<number>(0);
     const [isPreparingCover, setIsPreparingCover] = useState<boolean>(false);
+    const [isPreviewMuted, setIsPreviewMuted] = useState<boolean>(true);
+    const videoPreviewRef = useRef<HTMLVideoElement | null>(null)
 
     // Waits for the auth check to settle. `user` is null both before and after
     // it, so redirecting on null alone bounced a signed-in visitor straight
@@ -102,6 +104,7 @@ const Upload = () => {
             return
         }
 
+        setIsPreviewMuted(true)
         setVideoDisplay(URL.createObjectURL(file))
         setVideoFile(file)
         setError(null)
@@ -120,6 +123,27 @@ const Upload = () => {
         setVideoMeta(meta)
 
         await buildCoverOptions(file, meta)
+    }
+
+    /**
+     * Browsers prohibit unmuted autoplay. Keep the preview clean and autoplay
+     * muted, then use this explicit creator gesture to enable the source audio.
+     */
+    const togglePreviewSound = () => {
+        const video = videoPreviewRef.current
+        const shouldMute = !isPreviewMuted
+
+        setIsPreviewMuted(shouldMute)
+        if (!video) return
+
+        video.muted = shouldMute
+        if (!shouldMute) {
+            video.volume = 1
+            video.play().catch(() => {
+                video.muted = true
+                setIsPreviewMuted(true)
+            })
+        }
     }
 
     /**
@@ -290,6 +314,7 @@ const Upload = () => {
         setVideoFile(null)
         setVideoMeta(null)
         setIsVideoTooLong(false)
+        setIsPreviewMuted(true)
         setCoverOptions([])
         setCoverIndex(0)
         setImageDisplays([])
@@ -306,6 +331,7 @@ const Upload = () => {
         setVideoFile(null)
         setVideoMeta(null)
         setIsVideoTooLong(false)
+        setIsPreviewMuted(true)
         // Object URLs for the cover thumbnails leak until revoked.
         coverOptions.forEach((option) => URL.revokeObjectURL(option.url))
         setCoverOptions([])
@@ -514,7 +540,7 @@ const Upload = () => {
                             </label>
                         :
                             <aside className="mx-auto w-full max-w-[260px] lg:mx-0 lg:sticky lg:top-[84px]">
-                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
                                     {isUploading ? (
                                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
@@ -528,10 +554,11 @@ const Upload = () => {
                                 ) : null}
 
                                 <video
+                                    ref={videoPreviewRef}
                                     autoPlay
                                     loop
                                     playsInline
-                                    controls
+                                    muted={isPreviewMuted}
                                     preload="metadata"
                                     className="absolute inset-[13px] z-10 h-[calc(100%-26px)] w-[calc(100%-26px)] rounded-[22px] object-cover"
                                     src={videoDisplay}
@@ -548,6 +575,15 @@ const Upload = () => {
                                         <AiOutlineCheckCircle size="16" className="min-w-[16px]"/>
                                         <p className="text-[11px] pl-1 truncate text-ellipsis">{videoFile?.name}</p>
                                     </div>
+                                    <button
+                                        type="button"
+                                        onClick={togglePreviewSound}
+                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface-subtle hover:text-tiktok"
+                                        aria-label={isPreviewMuted ? 'Turn preview sound on' : 'Turn preview sound off'}
+                                        aria-pressed={!isPreviewMuted}
+                                    >
+                                        {isPreviewMuted ? <BiVolumeMute size="18" /> : <BiVolumeFull size="18" />}
+                                    </button>
                                     <button onClick={() => clearVideo()} className="shrink-0 text-[12px] font-semibold text-tiktok hover:text-tiktok-hover">
                                         Change
                                     </button>
@@ -644,7 +680,7 @@ const Upload = () => {
                             </label>
                         :
                             <aside className="mx-auto w-full max-w-[260px] lg:mx-0 lg:sticky lg:top-[84px]">
-                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
                                     {isUploading ? (
                                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
@@ -661,7 +697,7 @@ const Upload = () => {
                                     imageUrls={imageDisplays}
                                     audioUrl={audioDisplay}
                                     className="absolute inset-[13px] z-10 h-[calc(100%-26px)] w-[calc(100%-26px)] rounded-[22px]"
-                                    imageClassName="rounded-[22px]"
+                                    imageClassName="rounded-[22px] object-cover"
                                     altPrefix="Upload preview image"
                                 />
                                 <img
