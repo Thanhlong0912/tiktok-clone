@@ -95,7 +95,7 @@ const TopNav = () => {
   }
 
   return (
-    <div id="TopNav" className="fixed z-30 flex h-[60px] w-full items-center border-b border-line bg-surface">
+    <div id="TopNav" className="fixed left-0 top-0 z-30 flex h-[60px] w-full items-center border-b border-line bg-surface">
       <div className={`mx-auto flex w-full items-center justify-between gap-4 px-4 `}>
 
         <Link href="/" className="shrink-0">

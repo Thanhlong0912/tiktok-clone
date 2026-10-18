@@ -449,7 +449,7 @@ const Upload = () => {
                     </button>
                 </div>
 
-                <div className="mt-7 gap-8 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
+                <div className="mt-7 gap-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
 
                     {uploadMode === 'video' ? (
                         !videoDisplay ?
@@ -468,8 +468,8 @@ const Upload = () => {
                                     items-center
                                     justify-center
                                     w-full
-                                    max-w-[320px]
-                                    min-h-[520px]
+                                    max-w-[260px]
+                                    min-h-[470px]
                                     text-center
                                     p-6
                                     border
@@ -513,8 +513,8 @@ const Upload = () => {
                                 />
                             </label>
                         :
-                            <aside className="mx-auto w-full max-w-[320px] lg:mx-0 lg:sticky lg:top-[84px]">
-                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[34px] border-[8px] border-[#202126] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                            <aside className="mx-auto w-full max-w-[260px] lg:mx-0 lg:sticky lg:top-[84px]">
+                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
                                     {isUploading ? (
                                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
@@ -530,14 +530,17 @@ const Upload = () => {
                                 <video
                                     autoPlay
                                     loop
-                                    muted
                                     playsInline
-                                    className="absolute inset-0 h-full w-full object-cover"
+                                    controls
+                                    preload="metadata"
+                                    className="absolute inset-[13px] z-10 h-[calc(100%-26px)] w-[calc(100%-26px)] rounded-[22px] object-cover"
                                     src={videoDisplay}
                                 />
-                                <div className="pointer-events-none absolute left-1/2 top-2 z-20 h-5 w-24 -translate-x-1/2 rounded-full bg-black/80" />
-                                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black/65 to-transparent" />
-                                <span className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">Video preview</span>
+                                <img
+                                    className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
+                                    src="/images/mobile-case.png"
+                                    alt=""
+                                />
                                 </div>
 
                                 <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
@@ -600,8 +603,8 @@ const Upload = () => {
                                     items-center
                                     justify-center
                                     w-full
-                                    max-w-[320px]
-                                    min-h-[520px]
+                                    max-w-[260px]
+                                    min-h-[470px]
                                     text-center
                                     p-6
                                     border
@@ -640,8 +643,8 @@ const Upload = () => {
                                 />
                             </label>
                         :
-                            <aside className="mx-auto w-full max-w-[320px] lg:mx-0 lg:sticky lg:top-[84px]">
-                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[34px] border-[8px] border-[#202126] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                            <aside className="mx-auto w-full max-w-[260px] lg:mx-0 lg:sticky lg:top-[84px]">
+                                <div className="relative aspect-[473/990] w-full overflow-hidden rounded-[28px] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
                                     {isUploading ? (
                                     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
@@ -657,13 +660,15 @@ const Upload = () => {
                                 <ImageSlideshow
                                     imageUrls={imageDisplays}
                                     audioUrl={audioDisplay}
-                                    className="absolute inset-0 h-full w-full"
-                                    imageClassName="rounded-none"
+                                    className="absolute inset-[13px] z-10 h-[calc(100%-26px)] w-[calc(100%-26px)] rounded-[22px]"
+                                    imageClassName="rounded-[22px]"
                                     altPrefix="Upload preview image"
                                 />
-                                <div className="pointer-events-none absolute left-1/2 top-2 z-20 h-5 w-24 -translate-x-1/2 rounded-full bg-black/80" />
-                                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black/65 to-transparent" />
-                                <span className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">Image preview</span>
+                                <img
+                                    className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
+                                    src="/images/mobile-case.png"
+                                    alt=""
+                                />
                                 </div>
 
                                 <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
