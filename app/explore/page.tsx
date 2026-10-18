@@ -248,7 +248,7 @@ export default function ExplorePage() {
   }, [activeTag, cleanQuery])
 
   const openPost = (post: PostWithProfile) =>
-    router.push(`/post/${post.id}/${post.profile.user_id}`)
+    router.push(`/post/${post.id}/${post.profile.user_id}?from=home`)
 
   return (
     <MainLayout>

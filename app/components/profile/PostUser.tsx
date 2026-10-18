@@ -76,7 +76,7 @@ const PostUser = ({ post }: PostUserCompTypes) => {
                   <AiOutlineLoading3Quarters className="animate-spin ml-1" size="80" color="#FFFFFF" />
               </div>
           ) : postIsImage ? (
-              <Link href={`/post/${post.id}/${post.user_id}`} onClick={openPostDetail}>
+              <Link href={`/post/${post.id}/${post.user_id}?from=profile`} onClick={openPostDetail}>
                   <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-black">
                       <ImageSlideshow
                           imageIds={postImageIds}
@@ -97,7 +97,7 @@ const PostUser = ({ post }: PostUserCompTypes) => {
                   </div>
               </Link>
           ) : (
-              <Link href={`/post/${post.id}/${post.user_id}`} onClick={openPostDetail}>
+              <Link href={`/post/${post.id}/${post.user_id}?from=profile`} onClick={openPostDetail}>
                   <video
                       ref={videoRef}
                       id={`video${post.id}`}

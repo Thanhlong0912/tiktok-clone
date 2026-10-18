@@ -410,20 +410,20 @@ const Upload = () => {
   return (
     <>
       <UploadLayout>
-            <div className="w-full mt-[80px] mb-[40px] bg-surface-elevated shadow-lg rounded-md py-6 md:px-10 px-4">
-                <div>
-                    <h1 className="text-[23px] font-semibold text-ink">{modeTitle}</h1>
-                    <h2 className="text-ink-soft mt-1">{modeSubtitle}</h2>
+            <main className="my-6 w-full rounded-2xl border border-line bg-surface-elevated p-4 shadow-rail sm:my-8 sm:p-6 lg:p-8">
+                <div className="border-b border-line pb-6">
+                    <h1 className="text-[24px] font-bold tracking-tight text-ink">{modeTitle}</h1>
+                    <h2 className="mt-1 text-[15px] text-ink-soft">{modeSubtitle}</h2>
                 </div>
 
-                <div className="mt-6 inline-flex rounded-md border border-line bg-surface-subtle p-1">
+                <div className="mt-5 grid w-full grid-cols-2 rounded-xl border border-line bg-surface-subtle p-1 sm:inline-grid sm:w-auto">
                     <button
                         type="button"
                         onClick={() => {
                             setUploadMode('video')
                             setError(null)
                         }}
-                        className={`flex items-center gap-2 rounded px-4 py-2 text-sm font-semibold ${
+                        className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                             uploadMode === 'video'
                                 ? 'bg-surface-elevated text-tiktok shadow-sm'
                                 : 'text-ink-soft hover:text-ink'
@@ -438,7 +438,7 @@ const Upload = () => {
                             setUploadMode('images')
                             setError(null)
                         }}
-                        className={`flex items-center gap-2 rounded px-4 py-2 text-sm font-semibold ${
+                        className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                             uploadMode === 'images'
                                 ? 'bg-surface-elevated text-tiktok shadow-sm'
                                 : 'text-ink-soft hover:text-ink'
@@ -449,7 +449,7 @@ const Upload = () => {
                     </button>
                 </div>
 
-                <div className="mt-8 md:flex gap-6">
+                <div className="mt-7 gap-8 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
 
                     {uploadMode === 'video' ? (
                         !videoDisplay ?
@@ -468,24 +468,30 @@ const Upload = () => {
                                     items-center
                                     justify-center
                                     w-full
-                                    max-w-[260px]
-                                    h-[470px]
+                                    max-w-[320px]
+                                    min-h-[520px]
                                     text-center
-                                    p-3
-                                    border-2
+                                    p-6
+                                    border
                                     border-dashed
-                                    rounded-lg
+                                    rounded-[28px]
+                                    bg-surface-elevated
+                                    shadow-rail
+                                    transition-colors
                                     hover:bg-surface-subtle
                                     cursor-pointer
                                     ${isDraggingOver ? 'border-tiktok bg-surface-subtle' : 'border-line'}
                                 `}
                             >
-                                <BiSolidCloudUpload size="40" color="#b3b3b1"/>
-                                <p className="mt-4 text-[17px] text-ink-soft">Select video to upload</p>
-                                <p className="mt-1.5 text-ink-soft text-[13px]">Or drag and drop a file</p>
-                                <p className="mt-12 text-ink-soft text-sm">MP4</p>
-                                <p className="mt-2 text-ink-soft text-[13px]">Up to 10 minutes</p>
-                                <p className="mt-2 text-ink-soft text-[13px]">Less than 200 MB</p>
+                                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-tiktok/10 text-tiktok">
+                                    <BiSolidCloudUpload size="30" />
+                                </span>
+                                <p className="mt-5 text-[17px] font-semibold text-ink">Select a video</p>
+                                <p className="mt-1.5 text-[13px] text-ink-soft">Drag and drop it here, or browse your files.</p>
+                                <div className="mt-10 space-y-1 text-[13px] text-ink-soft">
+                                    <p>MP4, WebM, MOV</p>
+                                    <p>Up to 10 minutes · 200 MB</p>
+                                </div>
                                 {/*
                                   A <span>, not a second <label htmlFor="videoInput">
                                   nested inside the first: nesting two labels for
@@ -494,7 +500,7 @@ const Upload = () => {
                                   label already forwards the click.
                                 */}
                                 <span
-                                    className="px-2 py-1.5 mt-8 text-center text-white text-[15px] w-[80%] bg-tiktok rounded-sm"
+                                    className="mt-8 w-full rounded-lg bg-tiktok px-3 py-2.5 text-center text-[15px] font-semibold text-white"
                                 >
                                     Select file
                                 </span>
@@ -507,27 +513,10 @@ const Upload = () => {
                                 />
                             </label>
                         :
-                            <div
-                                className="
-                                    md:mx-0
-                                    mx-auto
-                                    mt-4
-                                    md:mb-12
-                                    mb-16
-                                    flex
-                                    items-center
-                                    justify-center
-                                    w-full
-                                    max-w-[260px]
-                                    h-[540px]
-                                    p-3
-                                    rounded-2xl
-                                    cursor-pointer
-                                    relative
-                                "
-                            >
-                                {isUploading ? (
-                                    <div className="absolute flex flex-col items-center justify-center z-20 bg-black h-full w-full rounded-[50px] bg-opacity-50 px-8">
+                            <aside className="mx-auto w-full max-w-[320px] lg:mx-0 lg:sticky lg:top-[84px]">
+                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[34px] border-[8px] border-[#202126] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                                    {isUploading ? (
+                                    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
                                             <BiLoaderCircle className="animate-spin" color="#F12B56" size={30} />
                                             <div className="text-white font-bold">Uploading {uploadProgress}%</div>
@@ -538,28 +527,25 @@ const Upload = () => {
                                     </div>
                                 ) : null}
 
-                                <img
-                                    className="absolute z-20 pointer-events-none"
-                                    src="/images/mobile-case.png"
-                                />
-                                <img
-                                    className="absolute right-4 bottom-6 z-20"
-                                    width="90"
-                                    src="/images/tiktok-logo-white.png"
-                                />
                                 <video
                                     autoPlay
                                     loop
-                                    className="absolute rounded-3xl object-cover z-10 p-[13px] w-full h-full"
+                                    muted
+                                    playsInline
+                                    className="absolute inset-0 h-full w-full object-cover"
                                     src={videoDisplay}
                                 />
+                                <div className="pointer-events-none absolute left-1/2 top-2 z-20 h-5 w-24 -translate-x-1/2 rounded-full bg-black/80" />
+                                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black/65 to-transparent" />
+                                <span className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">Video preview</span>
+                                </div>
 
-                                <div className="absolute -bottom-12 flex items-center justify-between z-50 rounded-xl border w-full p-2 border-line">
+                                <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
                                     <div className="flex items-center truncate text-ink">
                                         <AiOutlineCheckCircle size="16" className="min-w-[16px]"/>
                                         <p className="text-[11px] pl-1 truncate text-ellipsis">{videoFile?.name}</p>
                                     </div>
-                                    <button onClick={() => clearVideo()} className="text-[11px] ml-2 font-semibold text-ink">
+                                    <button onClick={() => clearVideo()} className="shrink-0 text-[12px] font-semibold text-tiktok hover:text-tiktok-hover">
                                         Change
                                     </button>
                                 </div>
@@ -567,8 +553,8 @@ const Upload = () => {
                                 {/* Cover picker. The captured frame is stored as
                                     posts.poster_key so grids and the feed paint
                                     without downloading video bytes. */}
-                                <div className="absolute -bottom-[132px] left-0 w-full">
-                                    <p className="text-[13px] font-semibold text-ink">Cover</p>
+                                <div className="mt-4 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
+                                    <p className="text-[13px] font-semibold text-ink">Choose cover</p>
                                     {isPreparingCover ? (
                                         <div className="mt-2 flex items-center gap-2 text-[12px] text-ink-soft">
                                             <BiLoaderCircle className="animate-spin" size={14} />
@@ -596,7 +582,7 @@ const Upload = () => {
                                         </p>
                                     )}
                                 </div>
-                            </div>
+                            </aside>
                     ) : (
                         imageDisplays.length < 1 ?
                             <label
@@ -614,27 +600,33 @@ const Upload = () => {
                                     items-center
                                     justify-center
                                     w-full
-                                    max-w-[300px]
-                                    h-[470px]
+                                    max-w-[320px]
+                                    min-h-[520px]
                                     text-center
-                                    p-3
-                                    border-2
+                                    p-6
+                                    border
                                     border-dashed
-                                    rounded-lg
+                                    rounded-[28px]
+                                    bg-surface-elevated
+                                    shadow-rail
+                                    transition-colors
                                     hover:bg-surface-subtle
                                     cursor-pointer
                                     ${isDraggingOver ? 'border-tiktok bg-surface-subtle' : 'border-line'}
                                 `}
                             >
-                                <BiSolidCloudUpload size="40" color="#b3b3b1"/>
-                                <p className="mt-4 text-[17px] text-ink-soft">Select images to upload</p>
-                                <p className="mt-1.5 text-ink-soft text-[13px]">Choose 1 to 10 images</p>
-                                <p className="mt-12 text-ink-soft text-sm">JPG, PNG, WEBP</p>
-                                <p className="mt-2 text-ink-soft text-[13px]">Vertical or horizontal</p>
-                                <p className="mt-2 text-ink-soft text-[13px]">Up to 5 seconds per image</p>
+                                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-tiktok/10 text-tiktok">
+                                    <BiSolidCloudUpload size="30" />
+                                </span>
+                                <p className="mt-5 text-[17px] font-semibold text-ink">Select images</p>
+                                <p className="mt-1.5 text-[13px] text-ink-soft">Choose up to 10 photos for a slideshow.</p>
+                                <div className="mt-10 space-y-1 text-[13px] text-ink-soft">
+                                    <p>JPG, PNG, WEBP</p>
+                                    <p>Portrait or landscape</p>
+                                </div>
                                 {/* Same nested-label fix as the video drop zone above. */}
                                 <span
-                                    className="px-2 py-1.5 mt-8 text-center text-white text-[15px] w-[80%] bg-tiktok rounded-sm"
+                                    className="mt-8 w-full rounded-lg bg-tiktok px-3 py-2.5 text-center text-[15px] font-semibold text-white"
                                 >
                                     Select images
                                 </span>
@@ -648,27 +640,10 @@ const Upload = () => {
                                 />
                             </label>
                         :
-                            <div
-                                className="
-                                    md:mx-0
-                                    mx-auto
-                                    mt-4
-                                    md:mb-12
-                                    mb-16
-                                    flex
-                                    items-center
-                                    justify-center
-                                    w-full
-                                    max-w-[300px]
-                                    h-[540px]
-                                    p-3
-                                    rounded-2xl
-                                    cursor-pointer
-                                    relative
-                                "
-                            >
-                                {isUploading ? (
-                                    <div className="absolute flex flex-col items-center justify-center z-30 bg-black h-full w-full rounded-[50px] bg-opacity-50 px-8">
+                            <aside className="mx-auto w-full max-w-[320px] lg:mx-0 lg:sticky lg:top-[84px]">
+                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[34px] border-[8px] border-[#202126] bg-black shadow-[0_22px_52px_rgba(22,24,35,0.3)]">
+                                    {isUploading ? (
+                                    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 px-8 backdrop-blur-[2px]">
                                         <div className="mx-auto flex items-center justify-center gap-1">
                                             <BiLoaderCircle className="animate-spin" color="#F12B56" size={30} />
                                             <div className="text-white font-bold">Uploading {uploadProgress}%</div>
@@ -679,52 +654,52 @@ const Upload = () => {
                                     </div>
                                 ) : null}
 
-                                <img
-                                    className="absolute z-20 pointer-events-none"
-                                    src="/images/mobile-case.png"
-                                />
                                 <ImageSlideshow
                                     imageUrls={imageDisplays}
                                     audioUrl={audioDisplay}
-                                    className="absolute z-10 h-full w-full rounded-[34px] p-[13px]"
-                                    imageClassName="rounded-[22px]"
+                                    className="absolute inset-0 h-full w-full"
+                                    imageClassName="rounded-none"
                                     altPrefix="Upload preview image"
                                 />
+                                <div className="pointer-events-none absolute left-1/2 top-2 z-20 h-5 w-24 -translate-x-1/2 rounded-full bg-black/80" />
+                                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black/65 to-transparent" />
+                                <span className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">Image preview</span>
+                                </div>
 
-                                <div className="absolute -bottom-12 flex items-center justify-between z-50 rounded-xl border w-full p-2 border-line">
+                                <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
                                     <div className="flex items-center truncate text-ink">
                                         <AiOutlineCheckCircle size="16" className="min-w-[16px]"/>
                                         <p className="text-[11px] pl-1 truncate text-ellipsis">
                                             {imageFiles.length} {imageFiles.length === 1 ? 'image' : 'images'} selected
                                         </p>
                                     </div>
-                                    <button onClick={() => clearImages()} className="text-[11px] ml-2 font-semibold text-ink">
+                                    <button onClick={() => clearImages()} className="shrink-0 text-[12px] font-semibold text-tiktok hover:text-tiktok-hover">
                                         Change
                                     </button>
                                 </div>
-                            </div>
+                            </aside>
                     )}
 
 
-                    <div className="mt-4 mb-6 w-full">
-                        <div className="flex bg-surface-subtle py-4 px-6">
-                            <div>
-                                <PiKnifeLight className="mr-4 text-ink" size="20"/>
-                            </div>
-                            <div>
-                                <div className="text-semibold text-[15px] mb-1.5 text-ink">
-                                    {uploadMode === 'video' ? 'Divide videos and edit' : 'Show mode preview'}
+                    <section className="mt-8 min-w-0 lg:mt-0">
+                        <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                            <div className="flex min-w-0 gap-3">
+                                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-tiktok shadow-sm">
+                                    <PiKnifeLight size="19"/>
+                                </span>
+                                <div>
+                                    <div className="mb-1.5 text-[15px] font-semibold text-ink">
+                                        {uploadMode === 'video' ? 'Divide videos and edit' : 'Show mode preview'}
+                                    </div>
+                                    <div className="text-[13px] text-ink-soft">
+                                        {uploadMode === 'video'
+                                            ? 'You can quickly divide videos into multiple parts, remove redundant parts and turn landscape videos into portrait videos'
+                                            : 'Images play as a clickable show, with vertical and horizontal photos fitted inside the viewer'}
+                                    </div>
                                 </div>
-                                <div className="text-semibold text-[13px] text-ink-soft">
-                                    {uploadMode === 'video'
-                                        ? 'You can quickly divide videos into multiple parts, remove redundant parts and turn landscape videos into portrait videos'
-                                        : 'Images play as a clickable show, with vertical and horizontal photos fitted inside the viewer'}
-                                </div>
                             </div>
-                            <div className="flex justify-end max-w-[130px] w-full h-full text-center my-auto">
-                                <button className="px-8 py-1.5 text-white text-[15px] bg-[#F02C56] rounded-sm">
-                                    Edit
-                                </button>
+                            <div className="rounded-full bg-surface-elevated px-3 py-1.5 text-[12px] font-medium text-ink-soft shadow-sm">
+                                Preview
                             </div>
                         </div>
 
@@ -809,18 +784,18 @@ const Upload = () => {
                             </p>
                         </div>
 
-                        <div className="flex gap-3">
+                        <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row">
                             <button
                                 disabled={isUploading}
                                 onClick={() => discard()}
-                                className="px-10 py-2.5 mt-8 border border-line text-[16px] text-ink hover:bg-surface-subtle rounded-sm"
+                                className="rounded-lg border border-line px-8 py-2.5 text-[16px] font-semibold text-ink transition-colors hover:bg-surface-subtle sm:mt-0"
                             >
                                 Discard
                             </button>
                             <button
                                 disabled={isUploading}
                                 onClick={() => createNewPost()}
-                                className="px-10 py-2.5 mt-8 border text-[16px] text-white bg-[#F02C56] rounded-sm"
+                                className="rounded-lg border border-tiktok bg-tiktok px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-tiktok-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
                             >
                                 {isUploading ? (
                                     <span className="flex items-center gap-2">
@@ -837,10 +812,10 @@ const Upload = () => {
                             </div>
                         ) : null}
 
-                    </div>
+                    </section>
 
                 </div>
-            </div>
+            </main>
         </UploadLayout>
     </>
   )

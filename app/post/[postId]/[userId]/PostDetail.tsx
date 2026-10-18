@@ -70,6 +70,11 @@ const Post = ({ params }: PostPageTypes) => {
   // that renders nothing -- calling it here would force the whole page to
   // prerender as its Suspense fallback, losing all of its static markup.
   const [shouldOpenCommentsMode, setShouldOpenCommentsMode] = useState<boolean>(false)
+  const [detailSource, setDetailSource] = useState<'home' | 'profile'>('home')
+
+  const readDetailSource = useCallback((value: string) => {
+    setDetailSource(value === 'profile' ? 'profile' : 'home')
+  }, [])
 
   useEffect(() => {
     // Comments are no longer fetched here. CommentThread loads and resets its
@@ -230,6 +235,14 @@ const Post = ({ params }: PostPageTypes) => {
     playDetailVideo(video)
   }, [params.postId, playDetailVideo])
 
+  // Keep the viewer's origin while moving between posts. Without this query
+  // flag, a visitor who entered from a profile lost that context after using
+  // the up/down controls and Close could no longer return them to the profile.
+  const postDetailPath = useCallback((postId: string, userId: string) => {
+    const source = detailSource === 'profile' ? '?from=profile' : '?from=home'
+    return `/post/${postId}/${userId}${source}`
+  }, [detailSource])
+
   const loopThroughPostsUp = () => {
     if (currentIndex <= 0) {
       return
@@ -237,7 +250,7 @@ const Post = ({ params }: PostPageTypes) => {
 
     pauseCurrentVideos(true)
     const nextPost = postsByUser[currentIndex - 1]
-    router.push(`/post/${nextPost.id}/${params.userId}`)
+    router.push(postDetailPath(nextPost.id, params.userId))
   }
 
   const loopThroughPostsDown = () => {
@@ -247,7 +260,7 @@ const Post = ({ params }: PostPageTypes) => {
 
     pauseCurrentVideos(true)
     const prevPost = postsByUser[currentIndex + 1]
-    router.push(`/post/${prevPost.id}/${params.userId}`)
+    router.push(postDetailPath(prevPost.id, params.userId))
   }
 
   const handleAutoScrollChange = (enabled: boolean) => {
@@ -282,27 +295,18 @@ const Post = ({ params }: PostPageTypes) => {
     lastAutoNavigatedPostRef.current = { postId: currentPostId, handledAt: Date.now() }
 
     const nextPost = posts[activeIndex + 1]
-    router.push(`/post/${nextPost.id}/${nextPost.user_id || params.userId}`)
+    router.push(postDetailPath(nextPost.id, nextPost.user_id || params.userId))
   }
 
   /**
-   * Goes back where the viewer came from.
-   *
-   * This used to always push /profile/<author>, so closing a post opened from
-   * the feed dumped you on a stranger's profile instead of returning you to the
-   * feed you were scrolling. Falls back to the author's profile only when there
-   * is no history to return to (a permalink opened in a fresh tab).
+   * This route is a full-screen viewer, so Close returns to the surface that
+   * opened it, not an arbitrary browser-history entry. A shared permalink (or
+   * an unmarked link) safely falls back to the For You feed.
    */
   const closePostDetail = useCallback(() => {
     pauseCurrentVideos(true)
-
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back()
-      return
-    }
-
-    router.push(`/profile/${params.userId}`)
-  }, [params.userId, pauseCurrentVideos, router])
+    router.replace(detailSource === 'profile' ? `/profile/${params.userId}` : '/')
+  }, [detailSource, params.userId, pauseCurrentVideos, router])
 
   useEffect(() => {
     const enabled = getVideoAutoScrollEnabled()
@@ -503,6 +507,7 @@ const Post = ({ params }: PostPageTypes) => {
           name="comments"
           onValue={(value) => setShouldOpenCommentsMode(value === '1')}
         />
+        <SearchParamReader name="from" onValue={readDetailSource} />
       </Suspense>
 
       <div id="PostPage" className="h-[100dvh] w-full overflow-hidden bg-black">

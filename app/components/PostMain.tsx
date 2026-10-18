@@ -814,7 +814,7 @@ const PostMain = ({
     rememberCurrentPlayback()
     feedWatchSession.flush()
     pauseVideosDuringNavigation()
-    router.push(`/post/${post.id}/${post.profile.user_id}`)
+    router.push(`/post/${post.id}/${post.profile.user_id}?from=home`)
   }, [post.id, post.profile.user_id, rememberCurrentPlayback, router])
 
   // ------------------------------------------------------------------ render
