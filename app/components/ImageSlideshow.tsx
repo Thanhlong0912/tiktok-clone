@@ -24,6 +24,11 @@ type ImageSlideshowProps = {
   showControls?: boolean
   showDots?: boolean
   onCycleComplete?: () => void
+  /** Shows this slide whenever it changes, for parents with their own
+   *  navigation (the upload preview). Autoplay still advances from it. */
+  activeIndex?: number
+  /** Reports every slide change, including autoplay advances. */
+  onActiveIndexChange?: (index: number) => void
 }
 
 const ImageSlideshow = ({
@@ -42,9 +47,15 @@ const ImageSlideshow = ({
   showControls = true,
   showDots = true,
   onCycleComplete,
+  activeIndex: requestedIndex,
+  onActiveIndexChange,
 }: ImageSlideshowProps) => {
   const [activeIndex, setActiveIndex] = useState<number>(0)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const onActiveIndexChangeRef = useRef(onActiveIndexChange)
+  useEffect(() => {
+    onActiveIndexChangeRef.current = onActiveIndexChange
+  }, [onActiveIndexChange])
 
   /**
    * Held in a ref so the advance timer below does not depend on it.
@@ -78,6 +89,17 @@ const ImageSlideshow = ({
   useEffect(() => {
     setActiveIndex(0)
   }, [slides.length])
+
+  useEffect(() => {
+    if (requestedIndex === undefined) return
+    if (requestedIndex >= 0 && requestedIndex < slides.length) {
+      setActiveIndex(requestedIndex)
+    }
+  }, [requestedIndex, slides.length])
+
+  useEffect(() => {
+    onActiveIndexChangeRef.current?.(activeIndex)
+  }, [activeIndex])
 
   const goToPrevious = useCallback(() => {
     setActiveIndex((current) => (current <= 0 ? Math.max(slides.length - 1, 0) : current - 1))

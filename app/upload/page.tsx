@@ -5,10 +5,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { AiOutlineCheckCircle } from "react-icons/ai"
 import { BiImageAdd, BiLoaderCircle, BiSolidCloudUpload, BiVideoPlus, BiVolumeFull, BiVolumeMute } from "react-icons/bi"
 import { ImMusic } from "react-icons/im"
+import { IoChevronBack, IoChevronForward } from "react-icons/io5"
 import { MdOutlineClosedCaption } from "react-icons/md"
 import { PiKnifeLight } from 'react-icons/pi'
 import ImageSlideshow from '../components/ImageSlideshow'
 import CaptionComposer from '../components/upload/CaptionComposer'
+import ThumbnailStrip from '../components/upload/ThumbnailStrip'
 import { useUser } from '../context/user'
 import useCreatePost from '../hooks/useCreatePost'
 import UploadLayout from '../layouts/UploadLayout'
@@ -56,6 +58,7 @@ const Upload = () => {
     const [coverIndex, setCoverIndex] = useState<number>(0);
     const [isPreparingCover, setIsPreparingCover] = useState<boolean>(false);
     const [isPreviewMuted, setIsPreviewMuted] = useState<boolean>(true);
+    const [previewImageIndex, setPreviewImageIndex] = useState<number>(0);
     const videoPreviewRef = useRef<HTMLVideoElement | null>(null)
 
     // Waits for the auth check to settle. `user` is null both before and after
@@ -194,7 +197,14 @@ const Upload = () => {
 
         setImageDisplays(validImages.map((file) => URL.createObjectURL(file)))
         setImageFiles(validImages)
+        setPreviewImageIndex(0)
         setError(null)
+    }
+
+    const showPreviewImage = (step: 1 | -1) => {
+        const count = imageDisplays.length
+        if (count < 1) return
+        setPreviewImageIndex((current) => (current + step + count) % count)
     }
 
     const onDropZoneDragOver = (event: React.DragEvent<HTMLElement>) => {
@@ -319,6 +329,7 @@ const Upload = () => {
         setCoverIndex(0)
         setImageDisplays([])
         setImageFiles([])
+        setPreviewImageIndex(0)
         setAudioFile(null)
         setAudioDisplay('')
         setCaptionsFile(null)
@@ -341,6 +352,7 @@ const Upload = () => {
     const clearImages = () => {
         setImageDisplays([])
         setImageFiles([])
+        setPreviewImageIndex(0)
     }
 
     const clearAudio = () => {
@@ -602,21 +614,12 @@ const Upload = () => {
                                             Generating covers...
                                         </div>
                                     ) : coverOptions.length > 0 ? (
-                                        <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-                                            {coverOptions.map((option, index) => (
-                                                <button
-                                                    key={option.url}
-                                                    onClick={() => setCoverIndex(index)}
-                                                    aria-label={`Use cover ${index + 1}`}
-                                                    aria-pressed={coverIndex === index}
-                                                    className={`h-16 w-11 shrink-0 overflow-hidden rounded border-2 transition-colors ${
-                                                        coverIndex === index ? 'border-tiktok' : 'border-transparent'
-                                                    }`}
-                                                >
-                                                    <img src={option.url} alt="" className="h-full w-full object-cover" />
-                                                </button>
-                                            ))}
-                                        </div>
+                                        <ThumbnailStrip
+                                            thumbnails={coverOptions.map((option) => option.url)}
+                                            selectedIndex={coverIndex}
+                                            onSelect={setCoverIndex}
+                                            labelPrefix="Use cover"
+                                        />
                                     ) : (
                                         <p className="mt-2 text-[12px] text-ink-soft">
                                             Couldn&apos;t generate a cover for this file. Your post will still upload.
@@ -704,7 +707,32 @@ const Upload = () => {
                                             altPrefix="Upload preview image"
                                             showControls={false}
                                             showDots={false}
+                                            activeIndex={previewImageIndex}
+                                            onActiveIndexChange={setPreviewImageIndex}
                                         />
+                                        {imageDisplays.length > 1 ? (
+                                            <>
+                                                <span className="pointer-events-none absolute right-3 top-8 z-10 rounded-full bg-black/50 px-2 py-0.5 text-[11px] font-semibold text-white">
+                                                    {previewImageIndex + 1}/{imageDisplays.length}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => showPreviewImage(-1)}
+                                                    className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60"
+                                                    aria-label="Previous image"
+                                                >
+                                                    <IoChevronBack size={18} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => showPreviewImage(1)}
+                                                    className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60"
+                                                    aria-label="Next image"
+                                                >
+                                                    <IoChevronForward size={18} />
+                                                </button>
+                                            </>
+                                        ) : null}
                                     </div>
                                     <img
                                         className="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain"
@@ -724,6 +752,18 @@ const Upload = () => {
                                         Change
                                     </button>
                                 </div>
+
+                                {imageDisplays.length > 1 ? (
+                                    <div className="mt-4 rounded-xl border border-line bg-surface-elevated p-3 shadow-sm">
+                                        <p className="text-[13px] font-semibold text-ink">Images</p>
+                                        <ThumbnailStrip
+                                            thumbnails={imageDisplays}
+                                            selectedIndex={previewImageIndex}
+                                            onSelect={setPreviewImageIndex}
+                                            labelPrefix="Show image"
+                                        />
+                                    </div>
+                                ) : null}
                             </aside>
                     )}
 
