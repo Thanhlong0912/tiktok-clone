@@ -348,7 +348,7 @@ const VideoOptionsMenu = ({
         {isOpen ? (
           <div
             role="menu"
-            className={`absolute right-0 mt-2 w-[264px] rounded-xl border border-white/15 bg-[#2f2f34] p-2.5 text-white shadow-xl ${panelClassName}`}
+            className={`absolute right-0 mt-2 w-[264px] rounded-xl border border-white/20 bg-black/40 p-2.5 text-white shadow-xl backdrop-blur-xl backdrop-saturate-150 [text-shadow:0_1px_2px_rgba(0,0,0,0.55)] ${panelClassName}`}
           >
             {activePanel === 'why' ? (
               <>
@@ -517,7 +517,7 @@ const VideoOptionsMenu = ({
                       toggleCaptions()
                     }}
                     className={`${rowClassName} justify-between ${
-                      captionsState === 'none' ? 'text-white/40' : ''
+                      captionsState === 'none' ? 'text-white/60' : ''
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
@@ -636,7 +636,7 @@ const VideoOptionsMenu = ({
                         event.stopPropagation()
                         openReport()
                       }}
-                      className={`${rowClassName} text-[#ff7086]`}
+                      className={`${rowClassName} text-[#ff8fa0]`}
                     >
                       <FaRegFlag size={15} />
                       Report
