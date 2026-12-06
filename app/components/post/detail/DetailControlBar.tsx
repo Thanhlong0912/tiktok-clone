@@ -133,32 +133,30 @@ const DetailControlBar = ({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Three columns so a photo post's slide navigation sits in the middle
+          of the bar. The side columns are 1fr with an auto minimum: when the
+          right-hand controls are wider than half the bar, the middle shifts
+          over instead of running underneath them. */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 justify-self-start">
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            aria-label={isVideo ? (isPaused ? 'Play video' : 'Pause video') : isPaused ? 'Resume slideshow' : 'Pause slideshow'}
+            className={`${iconButton} -ml-1.5`}
+          >
+            {isPaused ? <BsFillPlayFill size={30} /> : <BsFillPauseFill size={28} />}
+          </button>
           {isVideo ? (
+            <span className="whitespace-nowrap text-[14px] font-medium tabular-nums text-white lg:text-[15px]">
+              {formatClock(currentTime)} / {formatClock(duration)}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1">
+          {!isVideo && slideCount > 1 ? (
             <>
-              <button
-                type="button"
-                onClick={onTogglePlay}
-                aria-label={isPaused ? 'Play video' : 'Pause video'}
-                className={`${iconButton} -ml-1.5`}
-              >
-                {isPaused ? <BsFillPlayFill size={30} /> : <BsFillPauseFill size={28} />}
-              </button>
-              <span className="whitespace-nowrap text-[14px] font-medium tabular-nums text-white lg:text-[15px]">
-                {formatClock(currentTime)} / {formatClock(duration)}
-              </span>
-            </>
-          ) : slideCount > 1 ? (
-            <>
-              <button
-                type="button"
-                onClick={onTogglePlay}
-                aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
-                className={`${iconButton} -ml-1.5`}
-              >
-                {isPaused ? <BsFillPlayFill size={30} /> : <BsFillPauseFill size={28} />}
-              </button>
               <button
                 type="button"
                 onClick={() => onSelectSlide((slideIndex - 1 + slideCount) % slideCount)}
@@ -193,7 +191,7 @@ const DetailControlBar = ({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:gap-3">
+        <div className="flex shrink-0 items-center gap-1 justify-self-end sm:gap-2 lg:gap-3">
           {/* Both also live in the "..." menu, so narrow screens lose nothing. */}
           <AutoScrollToggle
             enabled={isAutoScrollEnabled}
