@@ -75,6 +75,7 @@ const Post = ({ params }: PostPageTypes) => {
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean | null>(null)
   const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null)
   const [isPaused, setIsPaused] = useState<boolean>(true)
+  const [isSlideshowPaused, setIsSlideshowPaused] = useState<boolean>(false)
   const [currentTime, setCurrentTime] = useState<number>(0)
   const [duration, setDuration] = useState<number>(0)
   const [mediaFailed, setMediaFailed] = useState<boolean>(false)
@@ -199,7 +200,9 @@ const Post = ({ params }: PostPageTypes) => {
   // `speed`, which the player resolves on the line above this one.
   useSlideshowWatchSampler({
     postId: params.postId,
-    isActive: postIsImage && Boolean(postById?.video_url),
+    // A paused slideshow is not being watched, the same as a paused video
+    // that stops firing timeupdate.
+    isActive: postIsImage && Boolean(postById?.video_url) && !isSlideshowPaused,
     slideCount: postImageIds.length,
     speed,
   })
@@ -254,7 +257,13 @@ const Post = ({ params }: PostPageTypes) => {
     playDetailVideo(video)
   }, [params.postId, playDetailVideo])
 
+  /** A tap on the media, Space, or the bar's play button: pause, then resume. */
   const togglePlay = useCallback(() => {
+    if (postIsImage) {
+      setIsSlideshowPaused((paused) => !paused)
+      return
+    }
+
     const video = videoRef.current
     if (!video) return
 
@@ -264,7 +273,7 @@ const Post = ({ params }: PostPageTypes) => {
     }
 
     video.pause()
-  }, [playDetailVideo])
+  }, [playDetailVideo, postIsImage])
 
   const seekTo = useCallback((fraction: number) => {
     const video = videoRef.current
@@ -390,6 +399,7 @@ const Post = ({ params }: PostPageTypes) => {
     setCurrentTime(0)
     setDuration(0)
     setIsPaused(true)
+    setIsSlideshowPaused(false)
     setMediaFailed(false)
     setSlideIndex(0)
   }, [params.postId])
@@ -707,6 +717,7 @@ const Post = ({ params }: PostPageTypes) => {
             <div className="absolute inset-0 flex items-center justify-center">
               {postById?.video_url ? (
                 postIsImage ? (
+                  <div className="h-full w-full cursor-pointer" onClick={togglePlay}>
                   <ImageSlideshow
                     key={postById.video_url}
                     imageIds={postImageIds}
@@ -715,6 +726,7 @@ const Post = ({ params }: PostPageTypes) => {
                     volume={volume}
                     speed={speed}
                     autoPlay
+                    paused={isSlideshowPaused}
                     onCycleComplete={handleVideoEnded}
                     showControls={false}
                     activeIndex={slideIndex}
@@ -722,6 +734,7 @@ const Post = ({ params }: PostPageTypes) => {
                     className="h-full w-full !bg-transparent"
                     altPrefix={`${postById.profile.name} image`}
                   />
+                  </div>
                 ) : (
                   <video
                     ref={videoRef}
@@ -765,11 +778,11 @@ const Post = ({ params }: PostPageTypes) => {
             </div>
           ) : null}
 
-          {!postIsImage && isPaused && postById?.video_url && !mediaFailed ? (
+          {(postIsImage ? isSlideshowPaused : isPaused) && postById?.video_url && !mediaFailed ? (
             <button
               type="button"
               onClick={togglePlay}
-              aria-label="Play video"
+              aria-label={postIsImage ? 'Resume slideshow' : 'Play video'}
               className="absolute left-1/2 top-1/2 z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
             >
               <BsFillPlayFill size={34} className="ml-1" />
@@ -801,7 +814,10 @@ const Post = ({ params }: PostPageTypes) => {
             />
           ) : null}
 
-          <div className="absolute inset-x-0 bottom-0 z-20 px-3 pb-[calc(env(safe-area-inset-bottom)+6px)] sm:px-4 lg:px-5 lg:pb-3">
+          {/* Pass-through except on the controls themselves, so a tap in the
+              empty space beside the caption still reaches the media and
+              pauses it. */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-[calc(env(safe-area-inset-bottom)+6px)] sm:px-4 lg:px-5 lg:pb-3">
             <div className="flex items-end gap-3">
               {postById ? (
                 <DetailPostInfo
@@ -827,14 +843,15 @@ const Post = ({ params }: PostPageTypes) => {
                   onToggleComments={() => setIsCommentsOpen((open) => !open)}
                   onDelete={() => void deletePost()}
                   isDeleting={isDeleting}
+                  className="pointer-events-auto"
                 />
               ) : null}
             </div>
 
-            <div className="mt-1">
+            <div className="pointer-events-auto mt-1">
               <DetailControlBar
                 mediaKind={postIsImage ? 'image' : 'video'}
-                isPaused={isPaused}
+                isPaused={postIsImage ? isSlideshowPaused : isPaused}
                 currentTime={currentTime}
                 duration={duration}
                 onTogglePlay={togglePlay}

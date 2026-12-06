@@ -153,9 +153,17 @@ const DetailControlBar = ({
             <>
               <button
                 type="button"
+                onClick={onTogglePlay}
+                aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
+                className={`${iconButton} -ml-1.5`}
+              >
+                {isPaused ? <BsFillPlayFill size={30} /> : <BsFillPauseFill size={28} />}
+              </button>
+              <button
+                type="button"
                 onClick={() => onSelectSlide((slideIndex - 1 + slideCount) % slideCount)}
                 aria-label="Previous image"
-                className={`${iconButton} -ml-1.5`}
+                className={iconButton}
               >
                 <IoChevronBack size={22} />
               </button>

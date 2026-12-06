@@ -24,7 +24,7 @@ const DetailPostInfo = ({
   className = '',
 }: DetailPostInfoProps) => (
   <div className={`min-w-0 text-white ${className}`}>
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="pointer-events-auto flex w-fit min-w-0 max-w-full items-center gap-2.5">
       <Link href={`/profile/${post.user_id}`} className="shrink-0">
         {post.profile.image ? (
           <img
@@ -60,12 +60,12 @@ const DetailPostInfo = ({
     </div>
 
     {post.text ? (
-      <p className="mt-2 line-clamp-2 max-w-[620px] text-[14px] leading-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] lg:text-[15px] lg:leading-6">
+      <p className="pointer-events-auto mt-2 line-clamp-2 w-fit max-w-[min(620px,100%)] text-[14px] leading-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] lg:text-[15px] lg:leading-6">
         <CaptionText text={post.text} />
       </p>
     ) : null}
 
-    <div className="mt-2 flex min-w-0 items-center gap-2 text-[13px] text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] lg:text-[14px]">
+    <div className="pointer-events-auto mt-2 flex w-fit min-w-0 max-w-full items-center gap-2 text-[13px] text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] lg:text-[14px]">
       <ImMusic size={13} className="shrink-0" />
       <span className="truncate">original sound - {post.profile.name}</span>
       <span className="shrink-0 text-white/60">· {moment(post.created_at).fromNow()}</span>

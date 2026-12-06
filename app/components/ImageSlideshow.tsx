@@ -20,6 +20,9 @@ type ImageSlideshowProps = {
   imageClassName?: string
   altPrefix?: string
   autoPlay?: boolean
+  /** Holds the current slide and the music where they are, so playback can
+   *  resume. Unlike autoPlay={false}, it does not rewind the audio. */
+  paused?: boolean
   slideDurationMs?: number
   showControls?: boolean
   showDots?: boolean
@@ -43,6 +46,7 @@ const ImageSlideshow = ({
   imageClassName = '',
   altPrefix = 'Post image',
   autoPlay = true,
+  paused = false,
   slideDurationMs = IMAGE_SLIDE_DURATION_MS,
   showControls = true,
   showDots = true,
@@ -110,7 +114,7 @@ const ImageSlideshow = ({
   }, [slides.length])
 
   useEffect(() => {
-    if (!autoPlay || slides.length < 1) {
+    if (!autoPlay || paused || slides.length < 1) {
       return
     }
 
@@ -128,7 +132,7 @@ const ImageSlideshow = ({
     return () => window.clearTimeout(timer)
     // activeIndex is a dependency so each slide gets its own interval; nothing
     // else here changes per render.
-  }, [activeIndex, autoPlay, slideDurationMs, slides.length, speed])
+  }, [activeIndex, autoPlay, paused, slideDurationMs, slides.length, speed])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -145,7 +149,9 @@ const ImageSlideshow = ({
       // Out of range is the only failure mode, and the value is clamped above.
     }
 
-    if (autoPlay) {
+    if (autoPlay && paused) {
+      audio.pause()
+    } else if (autoPlay) {
       audio.play().catch(() => {
         if (!audio.muted) {
           audio.muted = true
@@ -156,7 +162,7 @@ const ImageSlideshow = ({
       audio.pause()
       audio.currentTime = 0
     }
-  }, [audioSrc, autoPlay, muted, speed, volume])
+  }, [audioSrc, autoPlay, muted, paused, speed, volume])
 
   if (slides.length < 1) {
     return (
