@@ -13,6 +13,8 @@ type VolumeControlProps = {
   onUnmute?: () => void
   /** Shown beside the icon while muted. Hidden once sound is on. */
   hint?: string
+  /** 'bare' drops the dark pill, for a control bar that has its own backdrop. */
+  variant?: 'pill' | 'bare'
   className?: string
 }
 
@@ -32,6 +34,7 @@ const VolumeControl = ({
   volume,
   onUnmute,
   hint = 'Tap for sound',
+  variant = 'pill',
   className = '',
 }: VolumeControlProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -151,7 +154,9 @@ const VolumeControl = ({
       // Opacity steps must come from Tailwind's default scale (…40, 50, 60…):
       // an off-scale value like /55 generates no rule at all and the pill ends
       // up fully transparent over the video.
-      className={`z-30 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-white ${className}`}
+      className={`z-30 flex items-center gap-1.5 text-white ${
+        variant === 'pill' ? 'rounded-full bg-black/60 px-3 py-1.5' : ''
+      } ${className}`}
     >
       <button
         type="button"
@@ -164,7 +169,7 @@ const VolumeControl = ({
         aria-pressed={isSoundEnabled}
         className="flex items-center gap-1.5 text-xs font-semibold"
       >
-        <VolumeIcon size={16} />
+        <VolumeIcon size={variant === 'pill' ? 16 : 24} />
         {/* The muted-state prompt is the only cue that sound exists at all, so
             it stays on every viewport, exactly as before. */}
         {!isSoundEnabled && hint ? <span>{hint}</span> : null}

@@ -2,11 +2,15 @@
 
 import ClientOnly from '@/app/components/ClientOnly'
 import ImageSlideshow from '@/app/components/ImageSlideshow'
-import Comments from '@/app/components/post/Comments'
-import CommentsHeader from '@/app/components/post/CommentsHeader'
+import DetailActionRail from '@/app/components/post/detail/DetailActionRail'
+import DetailCommentsPanel from '@/app/components/post/detail/DetailCommentsPanel'
+import DetailControlBar from '@/app/components/post/detail/DetailControlBar'
+import DetailPostInfo from '@/app/components/post/detail/DetailPostInfo'
 import VideoOptionsMenu, { type CaptionsState } from '@/app/components/VideoOptionsMenu'
 import VolumeControl from '@/app/components/VolumeControl'
-import useCreateBucketUrl from '@/app/hooks/useCreateBucketUrl'
+import { createBucketUrl } from '@/app/hooks/useCreateBucketUrl'
+import useDeletePostById from '@/app/hooks/useDeletePostById'
+import usePostEngagement from '@/app/hooks/usePostEngagement'
 import useVideoPlayerPreferences from '@/app/hooks/useVideoPlayerPreferences'
 import useSlideshowWatchSampler from '@/app/hooks/useSlideshowWatchSampler'
 import { feedWatchSession } from '@/app/utils/feedWatch'
@@ -33,18 +37,33 @@ import {
   type VideoPlaybackSnapshot,
 } from '@/app/utils/videoPlayback'
 import { setVideoSoundEnabled } from '@/app/utils/videoSoundPreference'
-import { formatCount } from '@/app/utils/formatNumber'
+import { getVideoSpeed, PLAYBACK_SPEEDS, setVideoSpeed } from '@/app/utils/videoSpeedPreference'
+import { showToast } from '@/app/utils/toast'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import SearchParamReader from '@/app/components/SearchParamReader'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AiOutlineClose } from 'react-icons/ai'
-import { BiChevronDown, BiChevronUp } from 'react-icons/bi'
+import { BsFillPlayFill } from 'react-icons/bs'
 
+/**
+ * The full-screen post viewer.
+ *
+ * One player card for every viewport and both orientations. The media is
+ * always letterboxed with object-contain inside the card -- a 16:9 clip fills
+ * the width, a 9:16 clip fills the height -- so nothing is cropped or
+ * stretched, and the space around it shows a blurred copy of the cover. The
+ * author block, action rail and control bar sit over the card in the same
+ * places whatever the orientation. Comments open as a card beside the player
+ * on desktop and as a bottom sheet below that.
+ *
+ * There used to be two <video> elements here, one per breakpoint, with every
+ * callback written against whichever happened to be mounted. There is now one.
+ */
 const Post = ({ params }: PostPageTypes) => {
   const { postById, postByIdStatus, postsByUser, setPostById, setPostsByUser } = usePostStore()
 
-  const [isMobileSheetExpanded, setIsMobileSheetExpanded] = useState<boolean>(false)
+  const [isCommentsOpen, setIsCommentsOpen] = useState<boolean>(false)
   const [isSheetDragging, setIsSheetDragging] = useState<boolean>(false)
   const [sheetDragOffsetY, setSheetDragOffsetY] = useState<number>(0)
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState<boolean>(false)
@@ -55,9 +74,16 @@ const Post = ({ params }: PostPageTypes) => {
   const [isFloatingPlayerActive, setIsFloatingPlayerActive] = useState<boolean>(false)
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean | null>(null)
   const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null)
+  const [isPaused, setIsPaused] = useState<boolean>(true)
+  const [currentTime, setCurrentTime] = useState<number>(0)
+  const [duration, setDuration] = useState<number>(0)
+  const [mediaFailed, setMediaFailed] = useState<boolean>(false)
+  const [slideIndex, setSlideIndex] = useState<number>(0)
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false)
+  const [isDeleting, setIsDeleting] = useState<boolean>(false)
   const sheetDragStartYRef = useRef<number | null>(null)
-  const mobileVideoRef = useRef<HTMLVideoElement | null>(null)
-  const desktopVideoRef = useRef<HTMLVideoElement | null>(null)
+  const playerRef = useRef<HTMLElement | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
   const isAutoScrollEnabledRef = useRef<boolean>(false)
   const postsByUserRef = useRef(postsByUser)
   const currentPostIdRef = useRef<string>(params.postId)
@@ -71,6 +97,8 @@ const Post = ({ params }: PostPageTypes) => {
   // prerender as its Suspense fallback, losing all of its static markup.
   const [shouldOpenCommentsMode, setShouldOpenCommentsMode] = useState<boolean>(false)
   const [detailSource, setDetailSource] = useState<'home' | 'profile'>('home')
+
+  const engagement = usePostEngagement(postById)
 
   const readDetailSource = useCallback((value: string) => {
     setDetailSource(value === 'profile' ? 'profile' : 'home')
@@ -88,7 +116,7 @@ const Post = ({ params }: PostPageTypes) => {
 
   useEffect(() => {
     if (shouldOpenCommentsMode) {
-      setIsMobileSheetExpanded(true)
+      setIsCommentsOpen(true)
     }
   }, [params.postId, shouldOpenCommentsMode])
 
@@ -116,7 +144,7 @@ const Post = ({ params }: PostPageTypes) => {
   // Declared here rather than beside the render: the captions and floating
   // player callbacks below close over postIsImage.
   const postIsImage = isImagePost(postById?.video_url)
-  const postImageIds = getImagePostIds(postById?.video_url)
+  const postImageIds = useMemo(() => getImagePostIds(postById?.video_url), [postById?.video_url])
   const postAudioId = getImagePostAudioId(postById?.video_url)
   const hasImageAudio = postIsImage && Boolean(postAudioId)
 
@@ -145,9 +173,10 @@ const Post = ({ params }: PostPageTypes) => {
     }
   }, [params.postId])
 
-  const sampleDetailWatch = useCallback(
+  const handleTimeUpdate = useCallback(
     (event: React.SyntheticEvent<HTMLVideoElement>) => {
       const video = event.currentTarget
+      setCurrentTime(video.currentTime)
       feedWatchSession.sample(params.postId, {
         currentTime: video.currentTime,
         duration: video.duration,
@@ -161,18 +190,13 @@ const Post = ({ params }: PostPageTypes) => {
       pauseVideosDuringNavigation()
     }
 
-    mobileVideoRef.current?.pause()
-    desktopVideoRef.current?.pause()
+    videoRef.current?.pause()
   }, [])
 
-  // Only one of the two is mounted at a time, so both can follow the same
-  // preferences without fighting over the element.
-  const mobilePlayer = useVideoPlayerPreferences(mobileVideoRef)
-  const desktopPlayer = useVideoPlayerPreferences(desktopVideoRef)
-  const { isSoundEnabled, volume, speed } = isDesktopViewport ? desktopPlayer : mobilePlayer
+  const { isSoundEnabled, volume, speed } = useVideoPlayerPreferences(videoRef)
 
   // Declared here rather than beside the other watch effects above: it reads
-  // `speed`, which the players resolve on the line above this one.
+  // `speed`, which the player resolves on the line above this one.
   useSlideshowWatchSampler({
     postId: params.postId,
     isActive: postIsImage && Boolean(postById?.video_url),
@@ -180,17 +204,9 @@ const Post = ({ params }: PostPageTypes) => {
     speed,
   })
 
-  const getActiveVideo = useCallback(() => {
-    if (isDesktopViewport === null) {
-      return desktopVideoRef.current || mobileVideoRef.current
-    }
-
-    return isDesktopViewport ? desktopVideoRef.current : mobileVideoRef.current
-  }, [isDesktopViewport])
-
   const resumeAfterUnmute = useCallback(() => {
-    getActiveVideo()?.play().catch(() => null)
-  }, [getActiveVideo])
+    videoRef.current?.play().catch(() => null)
+  }, [])
 
   const playDetailVideo = useCallback((video: HTMLVideoElement | null) => {
     if (!video) {
@@ -218,11 +234,14 @@ const Post = ({ params }: PostPageTypes) => {
     if (video.videoWidth > 0 && video.videoHeight > 0) {
       setVideoAspectRatio(video.videoWidth / video.videoHeight)
     }
+    if (Number.isFinite(video.duration)) {
+      setDuration(video.duration)
+    }
 
     const snapshot = playbackSnapshotRef.current
     if (snapshot?.currentTime) {
-      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : snapshot.duration
-      const latestSafeTime = duration ? Math.max(duration - 0.2, 0) : snapshot.currentTime
+      const clipDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : snapshot.duration
+      const latestSafeTime = clipDuration ? Math.max(clipDuration - 0.2, 0) : snapshot.currentTime
       try {
         video.currentTime = Math.min(snapshot.currentTime, latestSafeTime)
       } catch {
@@ -235,6 +254,26 @@ const Post = ({ params }: PostPageTypes) => {
     playDetailVideo(video)
   }, [params.postId, playDetailVideo])
 
+  const togglePlay = useCallback(() => {
+    const video = videoRef.current
+    if (!video) return
+
+    if (video.paused) {
+      playDetailVideo(video)
+      return
+    }
+
+    video.pause()
+  }, [playDetailVideo])
+
+  const seekTo = useCallback((fraction: number) => {
+    const video = videoRef.current
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
+
+    video.currentTime = fraction * video.duration
+    setCurrentTime(video.currentTime)
+  }, [])
+
   // Keep the viewer's origin while moving between posts. Without this query
   // flag, a visitor who entered from a profile lost that context after using
   // the up/down controls and Close could no longer return them to the profile.
@@ -243,7 +282,10 @@ const Post = ({ params }: PostPageTypes) => {
     return `/post/${postId}/${userId}${source}`
   }, [detailSource])
 
-  const loopThroughPostsUp = () => {
+  const canGoUp = currentIndex > 0
+  const canGoDown = currentIndex !== -1 && currentIndex < postsByUser.length - 1
+
+  const loopThroughPostsUp = useCallback(() => {
     if (currentIndex <= 0) {
       return
     }
@@ -251,9 +293,9 @@ const Post = ({ params }: PostPageTypes) => {
     pauseCurrentVideos(true)
     const nextPost = postsByUser[currentIndex - 1]
     router.push(postDetailPath(nextPost.id, params.userId))
-  }
+  }, [currentIndex, params.userId, pauseCurrentVideos, postDetailPath, postsByUser, router])
 
-  const loopThroughPostsDown = () => {
+  const loopThroughPostsDown = useCallback(() => {
     if (currentIndex === -1 || currentIndex >= postsByUser.length - 1) {
       return
     }
@@ -261,7 +303,7 @@ const Post = ({ params }: PostPageTypes) => {
     pauseCurrentVideos(true)
     const prevPost = postsByUser[currentIndex + 1]
     router.push(postDetailPath(prevPost.id, params.userId))
-  }
+  }, [currentIndex, params.userId, pauseCurrentVideos, postDetailPath, postsByUser, router])
 
   const handleAutoScrollChange = (enabled: boolean) => {
     isAutoScrollEnabledRef.current = enabled
@@ -271,8 +313,8 @@ const Post = ({ params }: PostPageTypes) => {
   const handleVideoEnded = () => {
     // Before the auto-scroll guard, and deliberately: reaching the end is a
     // completion whether or not the viewer has auto-advance switched on. This
-    // is the one place all four players (video and slideshow, mobile and
-    // desktop) already converge, so recording it here cannot drift.
+    // is the one place the video and the slideshow already converge, so
+    // recording it here cannot drift.
     feedWatchSession.complete(currentPostIdRef.current)
 
     if (!isAutoScrollEnabledRef.current) {
@@ -308,6 +350,22 @@ const Post = ({ params }: PostPageTypes) => {
     router.replace(detailSource === 'profile' ? `/profile/${params.userId}` : '/')
   }, [detailSource, params.userId, pauseCurrentVideos, router])
 
+  const deletePost = async () => {
+    if (!postById || !confirm('Are you sure you want to delete this post?')) return
+
+    setIsDeleting(true)
+
+    try {
+      await useDeletePostById(params.postId, postById.video_url)
+      router.push(`/profile/${params.userId}`)
+    } catch (error) {
+      console.error(error)
+      showToast('Could not delete this post', 'error')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   useEffect(() => {
     const enabled = getVideoAutoScrollEnabled()
     isAutoScrollEnabledRef.current = enabled
@@ -329,6 +387,11 @@ const Post = ({ params }: PostPageTypes) => {
     currentPostIdRef.current = params.postId
     playbackSnapshotRef.current = getRememberedVideoPlayback(params.postId)
     setVideoAspectRatio(null)
+    setCurrentTime(0)
+    setDuration(0)
+    setIsPaused(true)
+    setMediaFailed(false)
+    setSlideIndex(0)
   }, [params.postId])
 
   useEffect(() => {
@@ -342,7 +405,7 @@ const Post = ({ params }: PostPageTypes) => {
   }, [])
 
   useEffect(() => {
-    const video = getActiveVideo()
+    const video = videoRef.current
     if (!video) return
 
     const onEnter = () => setIsFloatingPlayerActive(true)
@@ -355,10 +418,10 @@ const Post = ({ params }: PostPageTypes) => {
       video.removeEventListener('enterpictureinpicture', onEnter)
       video.removeEventListener('leavepictureinpicture', onLeave)
     }
-  }, [getActiveVideo, isDesktopViewport, postById?.video_url])
+  }, [postById?.video_url])
 
   const toggleFloatingPlayer = useCallback(async () => {
-    const video = getActiveVideo()
+    const video = videoRef.current
     if (!video || typeof document === 'undefined') return
 
     try {
@@ -371,24 +434,61 @@ const Post = ({ params }: PostPageTypes) => {
     } catch (error) {
       console.error(error)
     }
-  }, [getActiveVideo])
+  }, [])
 
-  /** One query per post, cached in app/utils/captions.ts. */
-  const loadCaptions = useCallback(async () => {
-    if (postIsImage || captionsState !== 'unknown') return
+  /**
+   * The whole card goes full screen, not the bare <video>, so the control bar
+   * comes along. iOS Safari only supports the video element's own player.
+   */
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return
+
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen()
+        return
+      }
+
+      const player = playerRef.current
+      if (player?.requestFullscreen) {
+        await player.requestFullscreen()
+        return
+      }
+
+      const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+      video?.webkitEnterFullscreen?.()
+    } catch (error) {
+      console.error(error)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  /** One query per post, cached in app/utils/captions.ts. Resolves to what it found. */
+  const loadCaptions = useCallback(async (): Promise<CaptionsState> => {
+    if (postIsImage) return 'none'
+    if (captionsState !== 'unknown') return captionsState
 
     try {
       const captions = await fetchPostCaptions(params.postId)
       if (captions.length < 1) {
         setCaptionsState('none')
-        return
+        return 'none'
       }
 
       setCaptionsState('available')
       setCaptionTrackUrl(await createCaptionObjectUrl(captions[0].storage_key))
+      return 'available'
     } catch (error) {
       console.error(error)
       setCaptionsState('none')
+      return 'none'
     }
   }, [captionsState, params.postId, postIsImage])
 
@@ -409,11 +509,37 @@ const Post = ({ params }: PostPageTypes) => {
   }, [captionTrackUrl])
 
   useEffect(() => {
-    const track = getActiveVideo()?.textTracks?.[0]
+    const track = videoRef.current?.textTracks?.[0]
     if (!track) return
 
     track.mode = isCaptionsEnabled ? 'showing' : 'hidden'
-  }, [captionTrackUrl, getActiveVideo, isCaptionsEnabled, isDesktopViewport])
+  }, [captionTrackUrl, isCaptionsEnabled, postById?.video_url])
+
+  /**
+   * Looks the track up before switching anything on: the preference is shared
+   * by every player, so turning it on for a clip with no captions would leave
+   * it on for the next one without the viewer having seen it work.
+   */
+  const toggleCaptions = async () => {
+    if (isCaptionsEnabled) {
+      setVideoCaptionsEnabled(false)
+      return
+    }
+
+    if ((await loadCaptions()) === 'none') {
+      showToast('This video has no captions')
+      return
+    }
+
+    setVideoCaptionsEnabled(true)
+  }
+
+  // Read from the store at click time, not from this render's `speed`, so
+  // quick repeated clicks each advance one step.
+  const cycleSpeed = () => {
+    const position = PLAYBACK_SPEEDS.findIndex((option) => option === getVideoSpeed())
+    setVideoSpeed(PLAYBACK_SPEEDS[(position + 1) % PLAYBACK_SPEEDS.length])
+  }
 
   useEffect(() => {
     return () => {
@@ -439,6 +565,40 @@ const Post = ({ params }: PostPageTypes) => {
     }
   }, [pauseCurrentVideos])
 
+  /**
+   * Space plays and pauses, Up / Down move between posts, Escape closes the
+   * comments. The native controls used to provide the first; the rest mirror
+   * the rail. Typing in the comment box, or using a focused control, wins.
+   */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+
+      if (event.key === 'Escape' && isCommentsOpen) {
+        setIsCommentsOpen(false)
+        return
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (target?.closest('[role="dialog"]')) return
+
+      if (event.key === ' ' && !target?.closest('button, a, [role="slider"]')) {
+        event.preventDefault()
+        togglePlay()
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        loopThroughPostsUp()
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        loopThroughPostsDown()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isCommentsOpen, loopThroughPostsDown, loopThroughPostsUp, togglePlay])
+
   const onSheetDragStart = (clientY: number) => {
     sheetDragStartYRef.current = clientY
     setIsSheetDragging(true)
@@ -450,8 +610,7 @@ const Post = ({ params }: PostPageTypes) => {
       return
     }
 
-    const deltaY = clientY - sheetDragStartYRef.current
-    setSheetDragOffsetY(deltaY)
+    setSheetDragOffsetY(Math.max(0, clientY - sheetDragStartYRef.current))
   }
 
   const onSheetDragEnd = () => {
@@ -459,10 +618,8 @@ const Post = ({ params }: PostPageTypes) => {
       return
     }
 
-    if (sheetDragOffsetY > 55) {
-      setIsMobileSheetExpanded(false)
-    } else if (sheetDragOffsetY < -55) {
-      setIsMobileSheetExpanded(true)
+    if (sheetDragOffsetY > 80) {
+      setIsCommentsOpen(false)
     }
 
     sheetDragStartYRef.current = null
@@ -470,10 +627,14 @@ const Post = ({ params }: PostPageTypes) => {
     setSheetDragOffsetY(0)
   }
 
-  const desktopVideoClassName = videoAspectRatio !== null && videoAspectRatio < 1
-    ? 'h-full max-h-[calc(100dvh-64px)] w-auto max-w-full rounded-sm object-contain'
-    : 'h-auto max-h-[calc(100dvh-64px)] w-full max-w-[1120px] rounded-sm object-contain'
-  const desktopVideoStyle = videoAspectRatio ? { aspectRatio: String(videoAspectRatio) } : undefined
+  // The stored dimensions answer before the metadata has loaded; the element's
+  // own size wins once it has, since older posts were stored without them.
+  const storedAspectRatio = postById?.width && postById?.height ? postById.width / postById.height : null
+  const aspectRatio = videoAspectRatio ?? storedAspectRatio
+  const orientation = aspectRatio === null ? 'unknown' : aspectRatio >= 1 ? 'landscape' : 'portrait'
+  const backdropKey = postIsImage ? postImageIds[0] : postById?.poster_key
+  const backdropUrl = backdropKey ? createBucketUrl(backdropKey) : ''
+  const mediaUrl = postIsImage ? '' : createBucketUrl(postById?.video_url ?? '')
 
   if (postByIdStatus === 'missing') {
     return (
@@ -500,6 +661,16 @@ const Post = ({ params }: PostPageTypes) => {
     )
   }
 
+  const commentsPanel = postById ? (
+    <DetailCommentsPanel
+      postId={params.postId}
+      commentsCount={engagement.commentsCount}
+      autoFocusInput={shouldOpenCommentsMode}
+      onCountChange={engagement.applyCommentDelta}
+      onClose={() => setIsCommentsOpen(false)}
+    />
+  ) : null
+
   return (
     <>
       <Suspense fallback={null}>
@@ -510,11 +681,29 @@ const Post = ({ params }: PostPageTypes) => {
         <SearchParamReader name="from" onValue={readDetailSource} />
       </Suspense>
 
-      <div id="PostPage" className="h-[100dvh] w-full overflow-hidden bg-black">
-        <div className="relative h-full w-full lg:hidden">
+      <div id="PostPage" className="flex h-[100dvh] w-full overflow-hidden bg-black lg:gap-3 lg:p-3">
+        <section
+          ref={playerRef}
+          data-orientation={orientation}
+          aria-label="Video player"
+          className="relative h-full min-w-0 flex-1 overflow-clip bg-[#161618] lg:rounded-2xl"
+        >
+          {/* Clipped in its own box: the scaled-up blur overflows, and an
+              overflow inside the card let focusing a control scroll the whole
+              player off-centre. */}
+          {backdropUrl ? (
+            <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+              <img
+                alt=""
+                src={backdropUrl}
+                className="h-full w-full scale-125 object-cover opacity-35 blur-3xl"
+              />
+            </div>
+          ) : null}
+
           <ClientOnly>
-            <div className="h-full w-full bg-black">
-              {isDesktopViewport === false && postById?.video_url ? (
+            <div className="absolute inset-0 flex items-center justify-center">
+              {postById?.video_url ? (
                 postIsImage ? (
                   <ImageSlideshow
                     key={postById.video_url}
@@ -525,23 +714,37 @@ const Post = ({ params }: PostPageTypes) => {
                     speed={speed}
                     autoPlay
                     onCycleComplete={handleVideoEnded}
-                    className="h-full w-full"
+                    showControls={false}
+                    activeIndex={slideIndex}
+                    onActiveIndexChange={setSlideIndex}
+                    className="h-full w-full !bg-transparent"
                     altPrefix={`${postById.profile.name} image`}
                   />
                 ) : (
                   <video
-                    ref={mobileVideoRef}
+                    ref={videoRef}
                     key={postById.video_url}
                     playsInline
                     preload="auto"
+                    poster={postById.poster_key ? createBucketUrl(postById.poster_key) : undefined}
                     loop={!isAutoScrollEnabled}
                     muted={!isSoundEnabled}
                     onEnded={handleVideoEnded}
-                    onTimeUpdate={sampleDetailWatch}
-                    onLoadedMetadata={() => initializeDetailVideo(mobileVideoRef.current)}
-                    onPlay={() => pauseOtherVideos(mobileVideoRef.current)}
-                    className="h-full w-full object-contain"
-                    src={useCreateBucketUrl(postById.video_url)}
+                    onTimeUpdate={handleTimeUpdate}
+                    onDurationChange={(event) => {
+                      const value = event.currentTarget.duration
+                      if (Number.isFinite(value)) setDuration(value)
+                    }}
+                    onLoadedMetadata={() => initializeDetailVideo(videoRef.current)}
+                    onPlay={() => {
+                      pauseOtherVideos(videoRef.current)
+                      setIsPaused(false)
+                    }}
+                    onPause={() => setIsPaused(true)}
+                    onError={() => setMediaFailed(true)}
+                    onClick={togglePlay}
+                    className="h-full w-full cursor-pointer object-contain"
+                    src={mediaUrl}
                   >
                     {captionTrackUrl ? (
                       <track kind="captions" srcLang="en" label="Captions" src={captionTrackUrl} default />
@@ -549,172 +752,116 @@ const Post = ({ params }: PostPageTypes) => {
                   </video>
                 )
               ) : (
-                <div className="h-full bg-black flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white" />
-                </div>
+                <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-white" />
               )}
             </div>
           </ClientOnly>
 
-          {!postIsImage || hasImageAudio ? (
+          {mediaFailed ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center px-8 text-center text-sm text-white/80">
+              This video could not be loaded.
+            </div>
+          ) : null}
+
+          {!postIsImage && isPaused && postById?.video_url && !mediaFailed ? (
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label="Play video"
+              className="absolute left-1/2 top-1/2 z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
+            >
+              <BsFillPlayFill size={34} className="ml-1" />
+            </button>
+          ) : null}
+
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/45 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[46%] bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
+
+          <button
+            type="button"
+            onClick={closePostDetail}
+            aria-label="Close"
+            className="absolute left-3 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 lg:left-4 lg:top-4"
+          >
+            <AiOutlineClose size={22} />
+          </button>
+
+          {/* The control bar's volume icon is easy to miss while autoplay has
+              the sound off, so the old "tap for sound" prompt stays until the
+              viewer turns it on. */}
+          {(!postIsImage || hasImageAudio) && !isSoundEnabled ? (
             <VolumeControl
               isSoundEnabled={isSoundEnabled}
               volume={volume}
               onUnmute={postIsImage ? undefined : resumeAfterUnmute}
-              className="absolute right-4 top-[calc(env(safe-area-inset-top)+12px)]"
+              hint={isDesktopViewport ? 'Click for sound' : 'Tap for sound'}
+              className="absolute right-3 top-[calc(env(safe-area-inset-top)+16px)] lg:right-4 lg:top-5"
             />
           ) : null}
 
-          <VideoOptionsMenu
-            isAutoScrollEnabled={isAutoScrollEnabled}
-            onAutoScrollChange={handleAutoScrollChange}
-            postId={params.postId}
-            postUserId={params.userId}
-            mediaKind={postIsImage ? 'image' : 'video'}
-            qualityLabel={resolutionLabel(postById?.width, postById?.height)}
-            isFloatingPlayerSupported={isFloatingPlayerSupported}
-            isFloatingPlayerActive={isFloatingPlayerActive}
-            onToggleFloatingPlayer={toggleFloatingPlayer}
-            captionsState={captionsState}
-            isCaptionsEnabled={isCaptionsEnabled}
-            onCaptionsChange={setVideoCaptionsEnabled}
-            onOpenChange={(menuIsOpen) => {
-              if (menuIsOpen) void loadCaptions()
-            }}
-            className="absolute right-4 top-[calc(env(safe-area-inset-top)+54px)]"
-          />
-
-          <button
-            onClick={closePostDetail}
-            className="absolute z-30 left-4 top-[calc(env(safe-area-inset-top)+12px)] text-white rounded-full bg-gray-700/90 p-1.5 hover:bg-gray-800"
-          >
-            <AiOutlineClose size="27" />
-          </button>
-
-          <img
-            className="absolute z-30 top-[18px] left-[64px] rounded-full"
-            width="45"
-            src="/images/tiktok-logo-small.png"
-            alt="TikTok"
-          />
-
-          <div>
-            {currentIndex > 0 && (
-              <button
-                onClick={loopThroughPostsUp}
-                className="absolute z-30 right-3 top-[46%] flex items-center justify-center rounded-full bg-gray-700/90 p-2 hover:bg-gray-800"
-              >
-                <BiChevronUp size="26" color="#FFFFFF" />
-              </button>
-            )}
-
-            {currentIndex < postsByUser.length - 1 && (
-              <button
-                onClick={loopThroughPostsDown}
-                className="absolute z-30 right-3 top-[54%] flex items-center justify-center rounded-full bg-gray-700/90 p-2 hover:bg-gray-800"
-              >
-                <BiChevronDown size="26" color="#FFFFFF" />
-              </button>
-            )}
-          </div>
-
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-44 bg-gradient-to-t from-black/70 via-black/35 to-transparent" />
-
-          <div
-            className={`absolute inset-x-0 bottom-0 z-40 overflow-hidden rounded-t-3xl bg-surface text-ink transition-[height] duration-300 ${
-              isMobileSheetExpanded ? 'h-[66dvh]' : 'h-[28dvh]'
-            }`}
-            style={{
-              transform: `translateY(${isSheetDragging ? Math.max(-80, Math.min(120, sheetDragOffsetY)) : 0}px)`,
-              transition: isSheetDragging ? 'none' : undefined,
-            }}
-          >
-            <div className="relative h-full flex flex-col">
-              <div
-                className="flex justify-center pt-2 pb-1 cursor-grab active:cursor-grabbing"
-                onTouchStart={(event) => onSheetDragStart(event.touches[0].clientY)}
-                onTouchMove={(event) => onSheetDragMove(event.touches[0].clientY)}
-                onTouchEnd={onSheetDragEnd}
-                onMouseDown={(event) => onSheetDragStart(event.clientY)}
-                onMouseMove={(event) => {
-                  if (!isSheetDragging) {
-                    return
-                  }
-                  onSheetDragMove(event.clientY)
-                }}
-                onMouseUp={onSheetDragEnd}
-                onMouseLeave={onSheetDragEnd}
-              >
-                <button
-                  onClick={() => setIsMobileSheetExpanded((prev) => !prev)}
-                  className="h-1.5 w-14 rounded-full bg-line"
-                  aria-label="Toggle details panel"
+          <div className="absolute inset-x-0 bottom-0 z-20 px-3 pb-[calc(env(safe-area-inset-bottom)+6px)] sm:px-4 lg:px-5 lg:pb-3">
+            <div className="flex items-end gap-3">
+              {postById ? (
+                <DetailPostInfo
+                  post={postById}
+                  isOwnPost={engagement.isOwnPost}
+                  isFollowing={engagement.isFollowing}
+                  isFollowLoading={engagement.isFollowLoading}
+                  onToggleFollow={engagement.toggleFollow}
+                  className="flex-1 pb-2"
                 />
-              </div>
-
-                <div className="min-h-0 flex-1 flex flex-col">
-                  <div className="pt-1">
-                    <ClientOnly>
-                      {postById?.video_url ? <CommentsHeader post={postById} params={params} isMobileDetail /> : null}
-                    </ClientOnly>
-                  </div>
-
-                  {isMobileSheetExpanded ? (
-                    <div className="flex-1 min-h-0">
-                      <Comments params={params} isMobileDetail autoFocusInput={shouldOpenCommentsMode} />
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setIsMobileSheetExpanded(true)}
-                      className="mx-4 mt-2 rounded-xl border border-line bg-surface-subtle py-3 text-sm font-semibold text-ink-soft"
-                    >
-                      View comments ({formatCount(postById?.comment_count ?? 0)})
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-        </div>
-
-        <div className="hidden h-full w-full overflow-hidden bg-black lg:grid lg:grid-cols-[minmax(0,1fr)_540px]">
-          <div className="relative h-full min-w-0 overflow-hidden">
-            <button
-              onClick={closePostDetail}
-              className="absolute z-20 top-5 left-5 text-white rounded-full bg-gray-700 p-1.5 hover:bg-gray-800"
-            >
-              <AiOutlineClose size="27" />
-            </button>
-
-            <div>
-              {currentIndex > 0 && (
-                <button
-                  onClick={loopThroughPostsUp}
-                  className="absolute z-20 right-4 top-[45%] flex items-center justify-center rounded-full bg-gray-700 p-1.5 hover:bg-gray-800"
-                >
-                  <BiChevronUp size="30" color="#FFFFFF" />
-                </button>
+              ) : (
+                <div className="flex-1" />
               )}
 
-              {currentIndex < postsByUser.length - 1 && (
-                <button
-                  onClick={loopThroughPostsDown}
-                  className="absolute z-20 right-4 top-[55%] flex items-center justify-center rounded-full bg-gray-700 p-1.5 hover:bg-gray-800"
-                >
-                  <BiChevronDown size="30" color="#FFFFFF" />
-                </button>
-              )}
+              {postById ? (
+                <DetailActionRail
+                  engagement={engagement}
+                  isCommentsOpen={isCommentsOpen}
+                  canGoUp={canGoUp}
+                  canGoDown={canGoDown}
+                  onGoUp={loopThroughPostsUp}
+                  onGoDown={loopThroughPostsDown}
+                  onToggleComments={() => setIsCommentsOpen((open) => !open)}
+                  onDelete={() => void deletePost()}
+                  isDeleting={isDeleting}
+                />
+              ) : null}
             </div>
 
-            <img
-              className="absolute z-20 top-[18px] left-[70px] rounded-full"
-              width="45"
-              src="/images/tiktok-logo-small.png"
-              alt="TikTok"
-            />
-
-            <ClientOnly>
-              <div className="relative z-10 flex h-full min-h-0 items-center justify-center bg-black px-6 py-8">
-                <>
+            <div className="mt-1">
+              <DetailControlBar
+                mediaKind={postIsImage ? 'image' : 'video'}
+                isPaused={isPaused}
+                currentTime={currentTime}
+                duration={duration}
+                onTogglePlay={togglePlay}
+                onSeek={seekTo}
+                slideIndex={slideIndex}
+                slideCount={postImageIds.length}
+                onSelectSlide={setSlideIndex}
+                isAutoScrollEnabled={isAutoScrollEnabled}
+                onAutoScrollChange={handleAutoScrollChange}
+                speed={speed}
+                onCycleSpeed={cycleSpeed}
+                captionsState={captionsState}
+                isCaptionsEnabled={isCaptionsEnabled}
+                onToggleCaptions={() => void toggleCaptions()}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={() => void toggleFullscreen()}
+                volumeControl={
+                  !postIsImage || hasImageAudio ? (
+                    <VolumeControl
+                      isSoundEnabled={isSoundEnabled}
+                      volume={volume}
+                      onUnmute={postIsImage ? undefined : resumeAfterUnmute}
+                      hint=""
+                      variant="bare"
+                      className="h-9 px-1.5"
+                    />
+                  ) : null
+                }
+                optionsMenu={
                   <VideoOptionsMenu
                     isAutoScrollEnabled={isAutoScrollEnabled}
                     onAutoScrollChange={handleAutoScrollChange}
@@ -731,89 +878,56 @@ const Post = ({ params }: PostPageTypes) => {
                     onOpenChange={(menuIsOpen) => {
                       if (menuIsOpen) void loadCaptions()
                     }}
-                    className="absolute right-5 top-5"
+                    className="relative"
+                    buttonClassName="!h-9 !w-9 !border-transparent !bg-transparent hover:!bg-white/10"
+                    panelClassName="!mt-0 bottom-full mb-2 max-h-[70dvh] overflow-y-auto"
                   />
-
-                  {isDesktopViewport === true && postById?.video_url ? (
-                    <>
-                    {postIsImage ? (
-                      <>
-                      <ImageSlideshow
-                        key={postById.video_url}
-                        imageIds={postImageIds}
-                        audioId={postAudioId}
-                        muted={!isSoundEnabled}
-                        volume={volume}
-                        speed={speed}
-                        autoPlay
-                        onCycleComplete={handleVideoEnded}
-                        className="h-full max-h-[calc(100dvh-64px)] w-full max-w-[1120px] rounded-sm"
-                        imageClassName="rounded-sm"
-                        altPrefix={`${postById.profile.name} image`}
-                      />
-                      {hasImageAudio ? (
-                        <VolumeControl
-                          isSoundEnabled={isSoundEnabled}
-                          volume={volume}
-                          hint="Click for sound"
-                          className="absolute left-5 top-16"
-                        />
-                      ) : null}
-                      </>
-                    ) : (
-                      <>
-                        <video
-                          ref={desktopVideoRef}
-                          key={postById.video_url}
-                          controls
-                          preload="auto"
-                          loop={!isAutoScrollEnabled}
-                          muted={!isSoundEnabled}
-                          onEnded={handleVideoEnded}
-                          onTimeUpdate={sampleDetailWatch}
-                          onLoadedMetadata={() => initializeDetailVideo(desktopVideoRef.current)}
-                          onPlay={() => pauseOtherVideos(desktopVideoRef.current)}
-                          className={desktopVideoClassName}
-                          style={desktopVideoStyle}
-                          src={useCreateBucketUrl(postById.video_url)}
-                        >
-                          {captionTrackUrl ? (
-                            <track kind="captions" srcLang="en" label="Captions" src={captionTrackUrl} default />
-                          ) : null}
-                        </video>
-                        <VolumeControl
-                          isSoundEnabled={isSoundEnabled}
-                          volume={volume}
-                          onUnmute={resumeAfterUnmute}
-                          hint="Click for sound"
-                          className="absolute left-5 top-16"
-                        />
-                      </>
-                    )}
-                    </>
-                  ) : (
-                    <div className="h-full bg-black flex items-center justify-center">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white" />
-                    </div>
-                  )}
-                </>
-              </div>
-            </ClientOnly>
+                }
+              />
+            </div>
           </div>
+        </section>
 
-          <div id="InfoSection" className="relative flex h-full min-h-0 w-full flex-col border-l border-line bg-surface">
-            <div className="pt-7" />
-            <div className="shrink-0">
-              <ClientOnly>
-                {postById?.video_url ? <CommentsHeader post={postById} params={params} /> : null}
-              </ClientOnly>
+        {isCommentsOpen && isDesktopViewport ? (
+          <aside className="h-full w-[380px] shrink-0 overflow-hidden rounded-2xl xl:w-[440px]">
+            {commentsPanel}
+          </aside>
+        ) : null}
+      </div>
+
+      {isCommentsOpen && isDesktopViewport === false ? (
+        <div className="fixed inset-0 z-50 flex items-end">
+          <button
+            type="button"
+            aria-label="Close comments"
+            onClick={() => setIsCommentsOpen(false)}
+            className="absolute inset-0 bg-black/45"
+          />
+          <div
+            className="tt-sheet-up relative flex h-[72dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface"
+            style={{
+              transform: sheetDragOffsetY ? `translateY(${Math.min(240, sheetDragOffsetY)}px)` : undefined,
+              transition: isSheetDragging ? 'none' : 'transform 200ms ease-out',
+            }}
+          >
+            <div
+              className="flex shrink-0 cursor-grab touch-none justify-center pb-0.5 pt-2 active:cursor-grabbing"
+              onTouchStart={(event) => onSheetDragStart(event.touches[0].clientY)}
+              onTouchMove={(event) => onSheetDragMove(event.touches[0].clientY)}
+              onTouchEnd={onSheetDragEnd}
+              onMouseDown={(event) => onSheetDragStart(event.clientY)}
+              onMouseMove={(event) => {
+                if (isSheetDragging) onSheetDragMove(event.clientY)
+              }}
+              onMouseUp={onSheetDragEnd}
+              onMouseLeave={onSheetDragEnd}
+            >
+              <span className="h-1.5 w-12 rounded-full bg-line" />
             </div>
-            <div className="min-h-0 flex-1">
-              <Comments params={params} autoFocusInput={shouldOpenCommentsMode} />
-            </div>
+            <div className="min-h-0 flex-1">{commentsPanel}</div>
           </div>
         </div>
-      </div>
+      ) : null}
     </>
   )
 }

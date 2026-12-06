@@ -132,18 +132,6 @@ export interface UploadError {
 //////////////////////////////////////////////
 
 // COMPONENT TYPES
-export interface CommentsHeaderCompTypes {
-  params: { userId: string; postId: string; };
-  post: PostWithProfile
-  isMobileDetail?: boolean;
-}
-
-export interface CommentsCompTypes {
-  params: { userId: string; postId: string; };
-  isMobileDetail?: boolean;
-  autoFocusInput?: boolean;
-}
-
 export interface PostPageTypes {
   params: { userId: string; postId: string; };
 }
