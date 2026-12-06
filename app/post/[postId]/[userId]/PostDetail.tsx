@@ -681,7 +681,9 @@ const Post = ({ params }: PostPageTypes) => {
         <SearchParamReader name="from" onValue={readDetailSource} />
       </Suspense>
 
-      <div id="PostPage" className="flex h-[100dvh] w-full overflow-hidden bg-black lg:gap-3 lg:p-3">
+      {/* Black under the full-bleed player on small screens; from lg the
+          frame around the card follows the light / dark theme. */}
+      <div id="PostPage" className="flex h-[100dvh] w-full overflow-hidden bg-black lg:gap-3 lg:bg-surface lg:p-3">
         <section
           ref={playerRef}
           data-orientation={orientation}
@@ -889,7 +891,7 @@ const Post = ({ params }: PostPageTypes) => {
         </section>
 
         {isCommentsOpen && isDesktopViewport ? (
-          <aside className="h-full w-[380px] shrink-0 overflow-hidden rounded-2xl xl:w-[440px]">
+          <aside className="h-full w-[380px] shrink-0 overflow-hidden rounded-2xl border border-line xl:w-[440px]">
             {commentsPanel}
           </aside>
         ) : null}
