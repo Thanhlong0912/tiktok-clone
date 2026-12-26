@@ -48,6 +48,8 @@ thuộc feature nào. `comments` dùng `post`. Các màn hình (`feed`, `post-de
 - Thao tác gọi từ hai hàm `data` trở lên và phải xử lý khi hỏng giữa chừng: `services/`.
 - Trạng thái chỉ một màn hình dùng: hook trong feature đó. Hai màn hình không liên quan
   cùng dùng: `state/`.
+- Component giao diện dùng ở hai feature trở lên: `ui/`. Danh sách, props, ví dụ và quy tắc nằm
+  trong [ui-components.md](ui-components.md).
 - Màn hình mới: `features/<tên>/`, và một `page.tsx` mỏng trong `app/`.
 - Tên `use*` chỉ dành cho hook thật.
 
