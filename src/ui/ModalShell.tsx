@@ -1,95 +1,52 @@
 'use client'
 
-import { ReactNode, useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+import useDialog from './useDialog'
 
-type ModalShellProps = {
+interface ModalShellProps {
   isOpen: boolean
   /** Accessible name for the dialog. */
   label: string
   onClose: () => void
-  /** Applied to the panel, so each caller keeps its own width and chrome. */
+  /** 'sheet' sits on the bottom edge of a phone and is centred from md up. */
+  placement?: 'center' | 'sheet'
+  /** Applied to the panel, so each caller keeps its own width and colours. */
   className?: string
-  /** Set false for a sheet that must not be dismissed by clicking away. */
+  /** Set false when clicking away would lose what was typed. */
   closeOnBackdrop?: boolean
   children: ReactNode
 }
 
-/**
- * The modal behaviour every overlay in the app should have had.
- *
- * Extracted from ReasonSheet, which was the only surface that implemented it:
- * Escape to close, a focus trap, background scroll lock, focus restored to
- * whatever opened it, and real dialog semantics. AuthOverlay and the rest had
- * none of that -- keyboard users could tab straight out of the login sheet into
- * the page behind it, and the page kept scrolling underneath.
- */
+const PLACEMENT = {
+  center: { layer: 'items-center p-3', panel: '' },
+  sheet: {
+    layer: 'items-end md:items-center',
+    panel:
+      'tt-sheet-up max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 md:rounded-2xl md:pb-4',
+  },
+}
+
+/** A modal dialog. useDialog supplies the keyboard and focus behaviour. */
 const ModalShell = ({
   isOpen,
   label,
   onClose,
-  className = '',
+  placement = 'center',
+  className = 'bg-surface text-ink',
   closeOnBackdrop = true,
   children,
 }: ModalShellProps) => {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const previouslyFocused = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (!isOpen || typeof document === 'undefined') return
-
-    previouslyFocused.current = document.activeElement as HTMLElement | null
-
-    const { overflow } = document.body.style
-    document.body.style.overflow = 'hidden'
-
-    const focusable = () =>
-      Array.from(
-        panelRef.current?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
-        ) ?? []
-      ).filter((element) => element.offsetParent !== null)
-
-    focusable()[0]?.focus()
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
-        return
-      }
-
-      if (event.key !== 'Tab') return
-
-      const items = focusable()
-      if (items.length < 1) return
-
-      const first = items[0]
-      const last = items[items.length - 1]
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', onKeyDown)
-
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = overflow
-      previouslyFocused.current?.focus()
-    }
-  }, [isOpen, onClose])
+  const panelRef = useDialog({ isOpen, onClose })
 
   if (!isOpen) return null
 
+  const { layer, panel } = PLACEMENT[placement]
+
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-3">
+    <div className={`fixed inset-0 z-[90] flex justify-center bg-black/50 ${layer}`}>
       {closeOnBackdrop ? (
-        <button onClick={onClose} aria-label="Close" className="absolute inset-0" tabIndex={-1} />
+        // For the pointer only: the keyboard has Escape and the close button.
+        <div aria-hidden="true" onClick={onClose} className="absolute inset-0" />
       ) : null}
 
       <div
@@ -97,7 +54,8 @@ const ModalShell = ({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative flex flex-col bg-surface text-ink shadow-[0_12px_48px_rgba(0,0,0,0.4)] ${className}`}
+        tabIndex={-1}
+        className={`relative flex flex-col shadow-[0_12px_48px_rgba(0,0,0,0.4)] outline-none ${panel} ${className}`}
       >
         {children}
       </div>

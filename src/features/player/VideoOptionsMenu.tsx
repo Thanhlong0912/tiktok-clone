@@ -119,8 +119,10 @@ const VideoOptionsMenu = ({
     }
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault()
         changeMenuOpen(false)
+        menuRef.current?.querySelector('button')?.focus({ preventScroll: true })
       }
     }
 
@@ -197,7 +199,7 @@ const VideoOptionsMenu = ({
               ? 'border-[#ffb703] bg-white/20'
               : 'border-transparent bg-black/45 hover:bg-black/60'
           } ${buttonClassName}`}
-          aria-label="Open video options"
+          aria-label="Video options"
           aria-expanded={isOpen}
           aria-haspopup="menu"
         >

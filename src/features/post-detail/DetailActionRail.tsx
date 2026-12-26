@@ -41,7 +41,9 @@ const RailButton = ({
     type="button"
     onClick={onClick}
     disabled={disabled}
-    aria-label={label}
+    // The count is part of what is shown, so it is part of the name. On or off
+    // is said by aria-pressed, not by changing the name.
+    aria-label={count === undefined ? label : `${label}, ${count}`}
     aria-pressed={pressed}
     className="flex flex-col items-center gap-1 text-white transition-transform active:scale-90 disabled:opacity-60 [@media(max-height:480px)]:gap-0"
   >
@@ -86,7 +88,7 @@ const DetailActionRail = ({
 
     <div className="flex flex-col items-center gap-3 lg:gap-4 [@media(max-height:480px)]:gap-1.5">
       <RailButton
-        label={engagement.userLiked ? 'Remove like' : 'Like'}
+        label="Like"
         pressed={engagement.userLiked}
         disabled={engagement.isLikeLoading}
         count={formatCount(engagement.likesCount)}
@@ -96,7 +98,7 @@ const DetailActionRail = ({
       </RailButton>
 
       <RailButton
-        label={isCommentsOpen ? 'Hide comments' : 'Show comments'}
+        label="Comments"
         pressed={isCommentsOpen}
         count={formatCount(engagement.commentsCount)}
         onClick={onToggleComments}
@@ -105,7 +107,7 @@ const DetailActionRail = ({
       </RailButton>
 
       <RailButton
-        label={engagement.userSaved ? 'Remove from saved' : 'Save video'}
+        label="Save"
         pressed={engagement.userSaved}
         disabled={engagement.isSaveLoading}
         count={formatCount(engagement.savesCount)}
@@ -115,7 +117,7 @@ const DetailActionRail = ({
       </RailButton>
 
       <RailButton
-        label={engagement.userReposted ? 'Remove repost' : 'Repost video'}
+        label="Repost"
         pressed={engagement.userReposted}
         disabled={engagement.isRepostLoading}
         count={formatCount(engagement.repostCount)}
@@ -124,7 +126,7 @@ const DetailActionRail = ({
         <AiOutlineRetweet size={28} color={engagement.userReposted ? '#25f4ee' : undefined} />
       </RailButton>
 
-      <RailButton label="Share" count={formatCount(engagement.sharesCount) || 'Share'} onClick={engagement.share}>
+      <RailButton label="Share" count={formatCount(engagement.sharesCount)} onClick={engagement.share}>
         <FaShare size={26} />
       </RailButton>
 

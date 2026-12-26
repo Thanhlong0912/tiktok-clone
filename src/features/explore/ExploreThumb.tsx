@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { AiFillHeart, AiFillPlayCircle } from 'react-icons/ai'
 import { BsImages } from 'react-icons/bs'
@@ -11,13 +12,7 @@ import CaptionText from '@/features/post/CaptionText'
 import useAuthorHandle from '@/features/post/useAuthorHandle'
 
 /** One tile of the explore grid. Plays while the pointer is over it. */
-const ExploreThumb = ({
-  post,
-  onClick,
-}: {
-  post: PostWithProfile
-  onClick: () => void
-}) => {
+const ExploreThumb = ({ post }: { post: PostWithProfile }) => {
   // Comes with the row now; every tile used to fetch its own like count.
   const likeCount = post.like_count
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -71,13 +66,15 @@ const ExploreThumb = ({
   }, [])
 
   return (
-    <button
-      onClick={onClick}
+    <Link
+      href={`/post/${post.id}/${post.profile.user_id}?from=home`}
+      // A grid of these is on screen at once; opening one is what loads it.
+      prefetch={false}
       onMouseEnter={handleHoverStart}
       onMouseLeave={handleHoverEnd}
-      className="group relative block overflow-hidden rounded-lg bg-black"
+      className="group relative block"
     >
-      <div className="relative aspect-[9/13] w-full">
+      <div className="relative aspect-[9/13] w-full overflow-hidden rounded-lg bg-black">
         {postIsImage ? (
           <ImageSlideshow
             imageIds={postImageIds}
@@ -89,7 +86,7 @@ const ExploreThumb = ({
             lazy
             className="h-full w-full"
             imageClassName="!object-cover"
-            altPrefix={post.text || 'Explore image'}
+            altPrefix=""
           />
         ) : (
           <video
@@ -106,21 +103,23 @@ const ExploreThumb = ({
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
         <span className="pointer-events-none absolute right-2 top-2 text-white/90 drop-shadow">
-          {postIsImage ? <BsImages size={16} /> : <AiFillPlayCircle size={18} />}
+          {postIsImage ? <BsImages aria-hidden="true" size={16} /> : <AiFillPlayCircle aria-hidden="true" size={18} />}
         </span>
         {likeCount > 0 ? (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center gap-1 text-[13px] font-semibold text-white drop-shadow">
-            <AiFillHeart size={15} />
+            <AiFillHeart aria-hidden="true" size={15} />
             {formatCount(likeCount)}
+            <span className="sr-only">{likeCount === 1 ? 'like' : 'likes'}</span>
           </div>
         ) : null}
       </div>
       <p className="truncate px-1.5 py-1.5 text-left text-[13px] text-ink">
         {/* `@` is the handle. Nothing rather than a bare "@" while the lookup
             is in flight -- the tile still has its thumbnail to show. */}
+        {post.text ? null : <span className="sr-only">Video by {post.profile.name}</span>}
         <CaptionText text={post.text || (authorHandle && `@${authorHandle}`)} linkify={false} />
       </p>
-    </button>
+    </Link>
   )
 }
 

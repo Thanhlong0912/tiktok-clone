@@ -42,7 +42,7 @@ const ScrollToTopButton = () => {
       onClick={() => window.scrollTo({ top: 0, behavior: "auto" })}
       aria-label="Scroll to top"
       // Clears the mobile bottom nav rather than overlapping it.
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] right-4 z-30 rounded-full bg-tiktok p-2.5 text-white shadow-rail transition-colors hover:bg-tiktok-hover md:bottom-6"
+      className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] right-4 z-30 rounded-full bg-accent p-2.5 text-white shadow-rail transition-colors hover:bg-accent-hover md:bottom-6"
     >
       <ChevronUp size={20} />
     </button>

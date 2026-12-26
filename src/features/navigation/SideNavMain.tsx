@@ -59,8 +59,9 @@ const SideNavMain = () => {
   }
 
   return (
-    <div
+    <nav
       id="SideNavMain"
+      aria-label="Main"
       className={`
         fixed z-20 h-full overflow-auto border-r border-line bg-surface pt-[70px]
         lg:border-r-0
@@ -124,16 +125,16 @@ const SideNavMain = () => {
             </p>
             <button
               onClick={() => useGeneralStore.getState().setIsLoginOpen(true)}
-              className="mt-3 w-full rounded-md border border-tiktok py-2 text-[15px] font-semibold text-tiktok transition-colors hover:bg-tiktok/5"
+              className="mt-3 w-full rounded-md border border-accent-ink py-2 text-[15px] font-semibold text-accent-ink transition-colors hover:bg-tiktok/5"
             >
               Log in
             </button>
           </div>
         ) : null}
 
-        <h3 className="hidden px-2 pb-2 pt-4 text-[13px] font-semibold text-ink-soft lg:block">
+        <h2 className="hidden px-2 pb-2 pt-4 text-[13px] font-semibold text-ink-soft lg:block">
           Suggested accounts
-        </h3>
+        </h2>
         <div className="block pt-3 lg:hidden" />
         <ClientOnly>
           <div className="cursor-pointer">
@@ -144,7 +145,7 @@ const SideNavMain = () => {
         </ClientOnly>
         <Link
           href="/explore"
-          className="hidden pl-2 pt-1.5 text-[13px] font-semibold text-tiktok lg:block"
+          className="hidden pl-2 pt-1.5 text-[13px] font-semibold text-accent-ink lg:block"
         >
           See all
         </Link>
@@ -156,9 +157,9 @@ const SideNavMain = () => {
         */}
         {contextUser?.user?.id && followingUsers.length > 0 ? (
           <div>
-            <h3 className="hidden px-2 pb-2 pt-4 text-[13px] font-semibold text-ink-soft lg:block">
+            <h2 className="hidden px-2 pb-2 pt-4 text-[13px] font-semibold text-ink-soft lg:block">
               Following accounts
-            </h3>
+            </h2>
             <div className="block pt-3 lg:hidden" />
             <ClientOnly>
               <div className="cursor-pointer">
@@ -169,7 +170,7 @@ const SideNavMain = () => {
             </ClientOnly>
             <button
               onClick={goToFollowingFeed}
-              className="hidden pl-2 pt-1.5 text-[13px] font-semibold text-tiktok lg:block"
+              className="hidden pl-2 pt-1.5 text-[13px] font-semibold text-accent-ink lg:block"
             >
               See more
             </button>
@@ -185,7 +186,7 @@ const SideNavMain = () => {
           <p className="pt-4">© {new Date().getFullYear()} TikTok Clone</p>
         </div>
       </div>
-    </div>
+    </nav>
   )
 }
 

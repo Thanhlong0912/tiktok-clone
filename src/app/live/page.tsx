@@ -17,7 +17,7 @@ export default function LivePage() {
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="overflow-hidden rounded-xl bg-surface-subtle">
               <div className="relative aspect-[9/13] w-full animate-pulse bg-gradient-to-br from-surface-subtle to-line">
-                <span className="absolute left-2 top-2 rounded bg-tiktok px-1.5 py-0.5 text-[10px] font-bold text-white">
+                <span className="absolute left-2 top-2 rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
                   LIVE
                 </span>
               </div>

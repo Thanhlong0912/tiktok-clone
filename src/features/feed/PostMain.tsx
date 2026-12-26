@@ -334,6 +334,8 @@ const PostMain = ({
                   }}
                   className="h-full w-full"
                   altPrefix={`${post.profile.name} image`}
+                  // On a phone the bottom is taken by the caption and the nav bar.
+                  controlsClassName="top-[calc(env(safe-area-inset-top)+92px)] md:bottom-6 md:top-auto"
                 />
               </div>
             ) : (
@@ -406,7 +408,8 @@ const PostMain = ({
                 isSoundEnabled={isSoundEnabled}
                 volume={volume}
                 onUnmute={postIsImage ? undefined : resumeAfterUnmute}
-                className="absolute left-4 top-[calc(env(safe-area-inset-top)+16px)] md:left-3 md:top-3"
+                // Below the Following / For You switch, which covers the top on a phone.
+                className="absolute left-4 top-[calc(env(safe-area-inset-top)+54px)] md:left-3 md:top-3"
               />
             ) : null}
 

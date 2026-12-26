@@ -76,7 +76,8 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
   const inactive = isOverlay ? 'text-white/70' : 'text-ink-soft'
 
   return (
-    <div
+    <nav
+      aria-label="Main"
       className={`fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+6px)] pt-1.5 md:hidden ${shell}`}
     >
       <div className="grid grid-cols-5 items-end">
@@ -130,7 +131,7 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
           Icon={isProfile ? BsPersonFill : BsPerson}
         />
       </div>
-    </div>
+    </nav>
   )
 }
 
@@ -162,10 +163,10 @@ const NavButton = ({
       <Icon size={22} />
       {badge > 0 ? (
         <span
-          aria-label={`${badge} unread`}
-          className="absolute -right-2 -top-1 min-w-[16px] rounded-full bg-tiktok px-1 text-[10px] font-bold leading-4 text-white"
+          className="absolute -right-2 -top-1 min-w-[16px] rounded-full bg-accent px-1 text-[10px] font-bold leading-4 text-white"
         >
           {badge > 99 ? '99+' : badge}
+          <span className="sr-only"> unread</span>
         </span>
       ) : null}
     </span>

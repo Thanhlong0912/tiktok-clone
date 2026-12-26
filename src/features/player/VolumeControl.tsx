@@ -151,9 +151,6 @@ const VolumeControl = ({
           scheduleClose()
         }
       }}
-      // Opacity steps must come from Tailwind's default scale (…40, 50, 60…):
-      // an off-scale value like /55 generates no rule at all and the pill ends
-      // up fully transparent over the video.
       className={`z-30 flex items-center gap-1.5 text-white ${
         variant === 'pill' ? 'rounded-full bg-black/60 px-3 py-1.5' : ''
       } ${className}`}
@@ -165,8 +162,8 @@ const VolumeControl = ({
           event.stopPropagation()
           toggleMute()
         }}
-        aria-label={isSoundEnabled ? 'Mute video' : 'Unmute video'}
-        aria-pressed={isSoundEnabled}
+        // Starts with the visible prompt, so voice control can say it.
+        aria-label={isSoundEnabled ? 'Mute video' : hint ? `${hint}: unmute video` : 'Unmute video'}
         className="flex items-center gap-1.5 text-xs font-semibold"
       >
         <VolumeIcon size={variant === 'pill' ? 16 : 24} />

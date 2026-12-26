@@ -74,7 +74,7 @@ export default function UploadDropZone({
         forwards the click.
       */}
       <span
-        className="mt-8 w-full rounded-lg bg-tiktok px-3 py-2.5 text-center text-[15px] font-semibold text-white"
+        className="mt-8 w-full rounded-lg bg-accent px-3 py-2.5 text-center text-[15px] font-semibold text-white"
       >
         {buttonLabel}
       </span>

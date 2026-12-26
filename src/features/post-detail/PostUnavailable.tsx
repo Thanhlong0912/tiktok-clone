@@ -11,7 +11,7 @@ export default function PostUnavailable({ onGoBack }: { onGoBack: () => void }) 
       <div className="mt-6 flex items-center gap-3">
         <Link
           href="/"
-          className="rounded-md bg-tiktok px-6 py-2.5 text-[15px] font-semibold text-white hover:bg-tiktok-hover"
+          className="rounded-md bg-accent px-6 py-2.5 text-[15px] font-semibold text-white hover:bg-accent-hover"
         >
           Go to feed
         </Link>

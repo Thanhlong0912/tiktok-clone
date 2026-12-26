@@ -216,7 +216,7 @@ const UploadPage = () => {
                         }}
                         className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                             uploadMode === 'video'
-                                ? 'bg-surface-elevated text-tiktok shadow-sm'
+                                ? 'bg-surface-elevated text-accent-ink shadow-sm'
                                 : 'text-ink-soft hover:text-ink'
                         }`}
                     >
@@ -231,7 +231,7 @@ const UploadPage = () => {
                         }}
                         className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                             uploadMode === 'images'
-                                ? 'bg-surface-elevated text-tiktok shadow-sm'
+                                ? 'bg-surface-elevated text-accent-ink shadow-sm'
                                 : 'text-ink-soft hover:text-ink'
                         }`}
                     >
@@ -283,7 +283,7 @@ const UploadPage = () => {
                                     >
                                         {isPreviewMuted ? <BiVolumeMute size="18" /> : <BiVolumeFull size="18" />}
                                     </button>
-                                    <button onClick={() => clearVideo()} className="shrink-0 text-[12px] font-semibold text-tiktok hover:text-tiktok-hover">
+                                    <button onClick={() => clearVideo()} className="shrink-0 text-[12px] font-semibold text-accent-ink hover:text-tiktok-hover">
                                         Change
                                     </button>
                                 </div>
@@ -371,7 +371,7 @@ const UploadPage = () => {
                                             {imageFiles.length} {imageFiles.length === 1 ? 'image' : 'images'} selected
                                         </p>
                                     </div>
-                                    <button onClick={() => clearImages()} className="shrink-0 text-[12px] font-semibold text-tiktok hover:text-tiktok-hover">
+                                    <button onClick={() => clearImages()} className="shrink-0 text-[12px] font-semibold text-accent-ink hover:text-tiktok-hover">
                                         Change
                                     </button>
                                 </div>
@@ -393,7 +393,7 @@ const UploadPage = () => {
                     <section className="mt-8 min-w-0 lg:mt-0">
                         <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                             <div className="flex min-w-0 gap-3">
-                                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-tiktok shadow-sm">
+                                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-accent-ink shadow-sm">
                                     <PiKnifeLight size="19"/>
                                 </span>
                                 <div>
@@ -458,7 +458,7 @@ const UploadPage = () => {
                             <button
                                 disabled={isUploading || (uploadMode === 'video' && (isReadingVideo || isPreparingCover))}
                                 onClick={() => createNewPost()}
-                                className="rounded-lg border border-tiktok bg-tiktok px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-tiktok-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
+                                className="rounded-lg border border-tiktok bg-accent px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
                             >
                                 {isUploading ? (
                                     <span className="flex items-center gap-2">

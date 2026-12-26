@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { timeAgo } from '@/domain/timeAgo'
 import { AiFillHeart, AiOutlineHeart } from 'react-icons/ai'
-import { BiLoaderCircle } from 'react-icons/bi'
+import Avatar from '@/ui/Avatar'
+import Spinner from '@/ui/Spinner'
 import { BsTrash3 } from 'react-icons/bs'
 import { FaHeart } from 'react-icons/fa'
 import CaptionText from '@/features/post/CaptionText'
@@ -62,11 +63,11 @@ const SingleComment = ({
     <div
       className={`flex items-start gap-3 px-4 py-3 lg:px-6 ${isReply ? 'pl-12 lg:pl-16' : ''}`}
     >
-      <Link href={`/profile/${comment.profile.user_id}`} className="shrink-0">
-        <img
-          className={`rounded-full object-cover ${isReply ? 'h-8 w-8' : 'h-10 w-10'}`}
+      {/* The name beside it is the same link; one is enough for the keyboard. */}
+      <Link href={`/profile/${comment.profile.user_id}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+        <Avatar
           src={createBucketUrl(comment.profile.image)}
-          alt={`${comment.profile.name} avatar`}
+          className={isReply ? 'h-8 w-8' : 'h-10 w-10'}
         />
       </Link>
 
@@ -94,7 +95,7 @@ const SingleComment = ({
           <span>{timeAgo(comment.created_at)}</span>
 
           {!isReply && onReply ? (
-            <button onClick={() => onReply(comment)} className="hover:text-ink">
+            <button onClick={() => onReply(comment)} aria-label={`Reply to ${comment.profile.name}`} className="-my-1 py-1 hover:text-ink">
               Reply
             </button>
           ) : null}
@@ -106,7 +107,8 @@ const SingleComment = ({
               className="inline-flex items-center gap-1 text-tiktok"
               title="Liked by the creator"
             >
-              <FaHeart size={11} />
+              <FaHeart aria-hidden="true" size={11} />
+              <span className="sr-only">Liked by the creator</span>
             </span>
           ) : null}
 
@@ -115,10 +117,10 @@ const SingleComment = ({
               disabled={isDeleting}
               onClick={() => onDelete(comment)}
               aria-label="Delete comment"
-              className="inline-flex items-center text-ink-soft hover:text-ink disabled:opacity-60"
+              className="-m-1.5 inline-flex items-center p-1.5 text-ink-soft hover:text-ink disabled:opacity-60"
             >
               {isDeleting ? (
-                <BiLoaderCircle className="animate-spin" size={15} />
+                <Spinner size={15} />
               ) : (
                 <BsTrash3 size={14} />
               )}
@@ -138,7 +140,7 @@ const SingleComment = ({
               : `View ${formatCount(comment.reply_count)} ${
                   comment.reply_count === 1 ? 'reply' : 'replies'
                 }`}
-            {isRepliesLoading ? <BiLoaderCircle className="animate-spin" size={13} /> : null}
+            {isRepliesLoading ? <Spinner size={13} /> : null}
           </button>
         ) : null}
       </div>
@@ -148,7 +150,7 @@ const SingleComment = ({
       <button
         onClick={() => onToggleLike(comment)}
         aria-pressed={comment.is_liked}
-        aria-label={comment.is_liked ? 'Unlike comment' : 'Like comment'}
+        aria-label={`Like comment${comment.like_count > 0 ? `, ${formatCount(comment.like_count)}` : ''}`}
         className="mt-1 flex w-8 shrink-0 flex-col items-center gap-0.5 text-ink-soft transition-colors hover:text-ink"
       >
         {comment.is_liked ? (

@@ -10,12 +10,19 @@
   --tt-red-hover: #ef2950;
   --tt-cyan: #25f4ee;
 
+  /* White text needs 4.5:1, which the brand red (3.7:1) does not give. Buttons
+     use --tt-accent and coloured text --tt-accent-ink; the red itself stays for
+     icons, hearts and progress bars. */
+  --tt-accent: #e0244a;
+  --tt-accent-hover: #c91d40;
+  --tt-accent-ink: #d01c40;
+
   --tt-bg: #ffffff;
   --tt-bg-elevated: #ffffff;
   --tt-bg-subtle: #f1f1f2;
   --tt-border: #ebebeb;
   --tt-text: #161823;
-  --tt-text-secondary: #73747b;
+  --tt-text-secondary: #696a71;
   --tt-scrollbar: #d9d9d9;
 }
 
@@ -27,6 +34,7 @@
   --tt-text: #f5f5f5;
   --tt-text-secondary: #a1a1aa;
   --tt-scrollbar: #3a3a42;
+  --tt-accent-ink: #ff5c7a;
 }
 
 html {
@@ -257,4 +265,40 @@ body {
 
 .tt-volume-range:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyboard focus                                                      */
+/*                                                                     */
+/* Two tones, so it shows on a white page and on dark video alike.     */
+/* Text fields draw their own.                                         */
+/* ------------------------------------------------------------------ */
+:focus-visible:not(input, textarea, [role='dialog'], [tabindex='-1']) {
+  outline: 2px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px #161823;
+}
+
+/* For a control whose container clips what is drawn outside it. */
+.tt-focus-inset:focus-visible:not(input, textarea, [role='dialog'], [tabindex='-1']),
+.tt-focus-inset[tabindex='-1']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion                                                      */
+/*                                                                     */
+/* Spinners keep turning: stopped, they read as a frozen page.         */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -34,7 +34,7 @@ export default function GlobalError({
       <div className="mt-6 flex items-center gap-3">
         <button
           onClick={reset}
-          className="rounded-md bg-tiktok px-6 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-tiktok-hover"
+          className="rounded-md bg-accent px-6 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-accent-hover"
         >
           Try again
         </button>

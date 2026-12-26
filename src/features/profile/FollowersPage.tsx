@@ -5,7 +5,14 @@ import { useRouter } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { BsPeople } from 'react-icons/bs'
 import { IoArrowBack } from 'react-icons/io5'
+import AsyncContent from '@/ui/AsyncContent'
+import Avatar from '@/ui/Avatar'
+import Button from '@/ui/Button'
 import ClientOnly from '@/ui/ClientOnly'
+import LoadMore from '@/ui/LoadMore'
+import { SkeletonRows } from '@/ui/Skeleton'
+import StateMessage from '@/ui/StateMessage'
+import Tabs, { TabPanel } from '@/ui/Tabs'
 import MobileBottomNav from '@/features/navigation/MobileBottomNav'
 import SearchParamReader from '@/ui/SearchParamReader'
 import MainLayout from '@/features/navigation/MainLayout'
@@ -61,6 +68,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
   const [hasMore, setHasMore] = useState<boolean>(true)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isPaging, setIsPaging] = useState<boolean>(false)
+  const [pagingError, setPagingError] = useState<boolean>(false)
   const [hasError, setHasError] = useState<boolean>(false)
   const [reloadKey, setReloadKey] = useState<number>(0)
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -99,6 +107,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
     setCursor(null)
     setHasMore(true)
     setHasError(false)
+    setPagingError(false)
     setIsLoading(true)
 
     fetchFollowList(tab, params.id, null, ACCOUNT_PAGE_SIZE)
@@ -129,6 +138,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
     if (isPaging || !hasMore || !cursor) return
 
     setIsPaging(true)
+    setPagingError(false)
     try {
       const page = await fetchFollowList(tab, params.id, cursor, ACCOUNT_PAGE_SIZE)
       if (!isCurrentList(listKey)) return
@@ -137,7 +147,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
       setHasMore(page.length >= ACCOUNT_PAGE_SIZE)
     } catch (error) {
       console.error(error)
-      showToast('Could not load more accounts', 'error')
+      if (isCurrentList(listKey)) setPagingError(true)
     } finally {
       setIsPaging(false)
     }
@@ -206,130 +216,100 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
           </h1>
         </div>
 
-        <div role="tablist" aria-label="Follow lists" className="mt-4 flex w-full border-b border-line">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              role="tab"
-              aria-selected={tab === item.id}
-              onClick={() => changeTab(item.id)}
-              className={`flex-1 py-2.5 text-center text-[16px] font-semibold transition-colors ${
-                tab === item.id
-                  ? 'border-b-2 border-b-ink text-ink'
-                  : 'text-ink-soft hover:text-ink'
-              }`}
-            >
-              {item.label}
-              {counts ? (
-                <span className="pl-1.5 font-normal text-ink-soft">
-                  {formatCount(item.id === 'followers' ? counts.followers : counts.following)}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          id="follow-lists"
+          label="Follow lists"
+          isStretched
+          value={tab}
+          onChange={changeTab}
+          className="mt-4"
+          items={TABS.map((item) => ({
+            id: item.id,
+            label: (
+              <>
+                {item.label}
+                {counts ? (
+                  <span className="font-normal text-ink-soft">
+                    {formatCount(item.id === 'followers' ? counts.followers : counts.following)}
+                  </span>
+                ) : null}
+              </>
+            ),
+          }))}
+        />
 
         <ClientOnly>
-          {isLoading ? (
-            <div className="mt-6 space-y-4">
-              {[...Array(6)].map((_, index) => (
-                <div key={index} className="flex items-center gap-3">
-                  <div className="tt-shimmer h-12 w-12 rounded-full" />
-                  <div className="flex-1">
-                    <div className="tt-shimmer h-3.5 w-1/3 rounded" />
-                    <div className="tt-shimmer mt-2 h-3 w-1/2 rounded" />
-                  </div>
-                  <div className="tt-shimmer h-8 w-20 rounded-md" />
-                </div>
-              ))}
-            </div>
-          ) : hasError ? (
-            <div className="mt-16 flex flex-col items-center text-center">
-              <p className="text-lg font-semibold text-ink">Couldn&apos;t load this list.</p>
-              <p className="mt-1 max-w-xs text-sm text-ink-soft">
-                Check your connection and try again.
-              </p>
-              <button
-                onClick={() => setReloadKey((key) => key + 1)}
-                className="mt-4 rounded-full bg-tiktok px-6 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-              >
-                Retry
-              </button>
-            </div>
-          ) : items.length < 1 ? (
-            <div className="mt-16 flex flex-col items-center text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-subtle text-ink-soft">
-                <BsPeople size={30} />
-              </div>
-              <p className="mt-4 text-lg font-semibold text-ink">
-                {tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
-              </p>
-              <p className="mt-1 max-w-xs text-sm text-ink-soft">
-                {tab === 'followers'
-                  ? 'When someone follows this account, they will show up here.'
-                  : 'Accounts this profile follows will show up here.'}
-              </p>
-            </div>
-          ) : (
-            <div className="mt-2 divide-y divide-line">
-              {items.map((account) => (
-                <div key={account.user_id} className="flex items-center gap-3 py-3">
-                  <Link href={`/profile/${account.user_id}`} className="shrink-0">
-                    <img
-                      className="h-12 w-12 rounded-full object-cover"
-                      src={createBucketUrl(account.image)}
-                      alt={`${account.name} avatar`}
-                    />
-                  </Link>
+          <TabPanel id="follow-lists" value={tab}>
+            <AsyncContent
+              isLoading={isLoading}
+              loadingLabel={`Loading ${tab === 'followers' ? 'followers' : 'accounts'}`}
+              skeleton={<SkeletonRows hasAction className="mt-6" />}
+              error={
+                hasError
+                  ? { title: "Couldn't load this list.", onRetry: () => setReloadKey((key) => key + 1) }
+                  : null
+              }
+              isEmpty={items.length < 1}
+              empty={
+                <StateMessage
+                  icon={BsPeople}
+                  title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+                  detail={
+                    tab === 'followers'
+                      ? 'When someone follows this account, they will show up here.'
+                      : 'Accounts this profile follows will show up here.'
+                  }
+                />
+              }
+            >
+              <ul className="mt-2 divide-y divide-line">
+                {items.map((account) => (
+                  <li key={account.user_id} className="flex items-center gap-3 py-3">
+                    <Link href={`/profile/${account.user_id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <Avatar src={createBucketUrl(account.image)} className="h-12 w-12" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-semibold text-ink">{account.name}</span>
+                        <span className="block truncate text-[13px] text-ink-soft">
+                          {formatCount(account.follower_count)} followers
+                          {account.bio ? ` · ${account.bio}` : ''}
+                        </span>
+                      </span>
+                    </Link>
 
-                  <Link href={`/profile/${account.user_id}`} className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold text-ink">{account.name}</p>
-                    <p className="truncate text-[13px] text-ink-soft">
-                      {formatCount(account.follower_count)} followers
-                      {account.bio ? ` · ${account.bio}` : ''}
-                    </p>
-                  </Link>
+                    {/* Nothing to press on your own row -- following yourself is
+                        not a thing the schema allows either. */}
+                    {account.is_self ? (
+                      <span className="shrink-0 text-[13px] font-semibold text-ink-soft">You</span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        shape="rounded"
+                        variant={account.is_following ? 'outline' : 'primary'}
+                        onClick={() => toggleFollow(account)}
+                        aria-label={`${account.is_following ? 'Following' : 'Follow'} ${account.name}`}
+                        className="shrink-0"
+                      >
+                        {account.is_following ? 'Following' : 'Follow'}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
 
-                  {/* Nothing to press on your own row -- following yourself is
-                      not a thing the schema allows either. */}
-                  {account.is_self ? (
-                    <span className="shrink-0 text-[13px] font-semibold text-ink-soft">You</span>
-                  ) : (
-                    <button
-                      onClick={() => toggleFollow(account)}
-                      disabled={pendingId === account.user_id}
-                      aria-pressed={account.is_following}
-                      className={`shrink-0 rounded-md px-4 py-1.5 text-[14px] font-semibold transition-colors disabled:opacity-60 ${
-                        account.is_following
-                          ? 'border border-line text-ink hover:bg-surface-subtle'
-                          : 'bg-tiktok text-white hover:bg-tiktok-hover'
-                      }`}
-                    >
-                      {account.is_following ? 'Following' : 'Follow'}
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              {hasMore ? (
-                <div className="py-4 text-center">
-                  <button
-                    onClick={loadMore}
-                    disabled={isPaging}
-                    className="rounded-full bg-surface-subtle px-6 py-2 text-sm font-semibold text-ink disabled:opacity-60"
-                  >
-                    {isPaging ? 'Loading...' : 'Load more'}
-                  </button>
-                </div>
-              ) : activeCount && activeCount > items.length ? (
+              <LoadMore
+                key={listKey}
+                hasMore={hasMore}
+                isLoading={isPaging}
+                hasError={pagingError}
+                onLoadMore={loadMore}
+              />
+              {!hasMore && activeCount && activeCount > items.length ? (
                 // The counter is global; the list is filtered for this viewer,
                 // so blocked accounts legitimately make these disagree.
-                <p className="py-4 text-center text-[13px] text-ink-soft">
-                  Some accounts are hidden.
-                </p>
+                <p className="py-4 text-center text-[13px] text-ink-soft">Some accounts are hidden.</p>
               ) : null}
-            </div>
-          )}
+            </AsyncContent>
+          </TabPanel>
         </ClientOnly>
       </div>
 
