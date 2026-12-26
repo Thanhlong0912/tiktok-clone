@@ -8,7 +8,7 @@ import { useGeneralStore } from '@/app/stores/general';
 import { isValidEmail } from '@/app/utils/email'
 
 const Register = () => {
-    let { setIsLoginOpen } = useGeneralStore();
+    const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
     const contextUser = useUser()
     const router = useRouter()

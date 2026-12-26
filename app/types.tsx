@@ -42,18 +42,6 @@ export interface CropperDimensions {
   top?: number | null;
 }
 
-export interface Like {
-  id: string;
-  user_id: string;
-  post_id: string;
-}
-
-export interface Follow {
-  id: string;
-  user_id: string;
-  to_user_id: string;
-}
-
 export interface Post {
   id: string;
   user_id: string;

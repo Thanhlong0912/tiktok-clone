@@ -23,7 +23,8 @@ export default function Home() {
   type MobileFeedTab = 'for-you' | 'following'
   const MOBILE_WINDOW_RADIUS = 2
   const { user } = useUser() || {}
-  const { setIsLoginOpen, setIsFeedCommentsOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
+  const setIsFeedCommentsOpen = useGeneralStore((state) => state.setIsFeedCommentsOpen)
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false)
   const [mobileViewportHeight, setMobileViewportHeight] = useState<number>(0)
   const [mobileVisibleIndex, setMobileVisibleIndex] = useState<number>(0)
@@ -315,13 +316,16 @@ export default function Home() {
       return
     }
 
-    const currentIndex = displayedPosts.findIndex((post) => post.id === postId)
+    // Read at call time: a like replaces the list, and depending on it would
+    // hand every card a new callback.
+    const posts = usePostStore.getState().allPosts
+    const currentIndex = posts.findIndex((post) => post.id === postId)
     if (currentIndex < 0) {
       return
     }
 
     const nextIndex = currentIndex + 1
-    if (nextIndex >= displayedPosts.length) {
+    if (nextIndex >= posts.length) {
       return
     }
 
@@ -343,7 +347,7 @@ export default function Home() {
       top: targetScrollTop,
       behavior: 'auto',
     })
-  }, [displayedPosts, mobileViewportHeight])
+  }, [mobileViewportHeight])
 
   return (
     <>

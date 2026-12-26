@@ -19,7 +19,7 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
   const router = useRouter()
   const pathname = usePathname()
   const { user, isCheckingUser } = useUser() || {}
-  const { setIsLoginOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
   /**
    * Same race as TopNav's Upload button: `user` is null before the auth check

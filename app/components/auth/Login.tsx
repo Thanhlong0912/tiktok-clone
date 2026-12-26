@@ -7,7 +7,7 @@ import { useGeneralStore } from '@/app/stores/general';
 import { isValidEmail } from '@/app/utils/email'
 
 const Login = () => {
-    let { setIsLoginOpen } = useGeneralStore();
+    const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
     const contextUser = useUser()
 
   const [loading, setLoading] = useState<boolean>(false);

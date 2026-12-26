@@ -12,9 +12,7 @@ import MainLayout from '@/app/layouts/MainLayout'
 import { useUser } from '@/app/context/user'
 import { useGeneralStore } from '@/app/stores/general'
 import { createBucketUrl } from '@/app/hooks/useCreateBucketUrl'
-import useCreateFollow from '@/app/hooks/useCreateFollow'
-import useDeleteFollow from '@/app/hooks/useDeleteFollow'
-import useIsFollowing from '@/app/hooks/useIsFollowing'
+import useIsCurrent from '@/app/hooks/useIsCurrent'
 import { fetchFollowList } from '@/app/utils/accounts'
 import {
   ACCOUNT_PAGE_SIZE,
@@ -27,6 +25,7 @@ import {
 } from '@/app/utils/accountList'
 import { fetchProfile } from '@/app/utils/feed'
 import { formatCount } from '@/app/utils/formatNumber'
+import { setFollowing } from '@/app/utils/socialInteractions'
 import { showToast } from '@/app/utils/toast'
 
 const TABS: Array<{ id: FollowListKind; label: string }> = [
@@ -48,7 +47,7 @@ const TABS: Array<{ id: FollowListKind; label: string }> = [
 const FollowersPage = ({ params }: { params: { id: string } }) => {
   const router = useRouter()
   const { user } = useUser() || {}
-  const { setIsLoginOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
   const [tab, setTab] = useState<FollowListKind>('followers')
   // The handle, not the name: this is rendered behind an `@`, and only the
@@ -121,12 +120,16 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
     }
   }, [params.id, tab, reloadKey])
 
+  const listKey = `${params.id}:${tab}:${reloadKey}`
+  const isCurrentList = useIsCurrent(listKey)
+
   const loadMore = useCallback(async () => {
     if (isPaging || !hasMore || !cursor) return
 
     setIsPaging(true)
     try {
       const page = await fetchFollowList(tab, params.id, cursor, ACCOUNT_PAGE_SIZE)
+      if (!isCurrentList(listKey)) return
       setItems((current) => mergeAccountPage(current, page))
       setCursor(nextAccountCursor(page))
       setHasMore(page.length >= ACCOUNT_PAGE_SIZE)
@@ -136,7 +139,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
     } finally {
       setIsPaging(false)
     }
-  }, [cursor, hasMore, isPaging, params.id, tab])
+  }, [cursor, hasMore, isCurrentList, isPaging, listKey, params.id, tab])
 
   const changeTab = useCallback(
     (next: FollowListKind) => {
@@ -151,9 +154,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
 
   /**
    * Optimistic with rollback, the same pattern the profile header and the
-   * action rail use. The follow row id is not in the list payload -- adding it
-   * would mean returning a row a viewer has no other use for -- so an unfollow
-   * looks the id up first.
+   * action rail use.
    */
   const toggleFollow = useCallback(
     async (account: AccountSummary) => {
@@ -168,12 +169,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
       setItems((current) => applyFollowState(current, account.user_id, next))
 
       try {
-        if (next) {
-          await useCreateFollow(user.id, account.user_id)
-        } else {
-          const existing = await useIsFollowing(user.id, account.user_id)
-          if (existing?.id) await useDeleteFollow(existing.id)
-        }
+        await setFollowing(user.id, account.user_id, next)
       } catch (error) {
         console.error(error)
         setItems((current) => applyFollowState(current, account.user_id, !next))

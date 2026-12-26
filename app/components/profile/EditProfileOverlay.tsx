@@ -19,7 +19,7 @@ import { handleError } from '@/app/utils/handle';
 import { checkHandleAvailable, setHandle } from '@/app/utils/handleRpc';
 
 const EditProfileOverlay = () => {
-    let { setIsEditProfileOpen } = useGeneralStore()
+    const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
 
     const contextUser = useUser()
     const router = useRouter()
@@ -44,10 +44,8 @@ const EditProfileOverlay = () => {
     const userId = contextUser?.user?.id
 
     /**
-     * Read straight from get_profile rather than useProfileStore.
-     *
-     * Nothing ever populated that store -- the profile page stopped using it --
-     * so this form opened blank, with a broken avatar, and saved an empty id.
+     * Read straight from get_profile, so the form opens with what is saved
+     * now whichever page it was opened from.
      */
     useEffect(() => {
         if (!userId) return

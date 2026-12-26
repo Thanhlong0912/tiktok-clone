@@ -4,9 +4,6 @@ import ClientOnly from "@/app/components/ClientOnly"
 import PostUser from "@/app/components/profile/PostUser"
 import { useUser } from "@/app/context/user"
 import useCreateBucketUrl from "@/app/hooks/useCreateBucketUrl"
-import useCreateFollow from "@/app/hooks/useCreateFollow"
-import useDeleteFollow from "@/app/hooks/useDeleteFollow"
-import useIsFollowing from "@/app/hooks/useIsFollowing"
 import { fetchProfile, fetchUserPosts, type ProfileSummary } from "@/app/utils/feed"
 import MainLayout from "@/app/layouts/MainLayout"
 import MobileBottomNav from "@/app/components/MobileBottomNav"
@@ -14,6 +11,7 @@ import { useGeneralStore } from "@/app/stores/general"
 import { usePostStore } from "@/app/stores/post"
 import { PostWithProfile, ProfilePageTypes } from "@/app/types"
 import { formatCount } from "@/app/utils/formatNumber"
+import { setFollowing } from "@/app/utils/socialInteractions"
 import { showToast } from "@/app/utils/toast"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
@@ -24,9 +22,16 @@ import { IoSettingsOutline } from "react-icons/io5"
 
 const Profile = ({ params }: ProfilePageTypes) => {
     const contextUser = useUser()
-    let { postsByUser, setPostsByUser, clearUserPosts } = usePostStore()
-    const { isEditProfileOpen, setIsEditProfileOpen, setIsLoginOpen } = useGeneralStore()
-    const [followId, setFollowId] = useState<string | null>(null)
+    const viewerId = contextUser?.user?.id
+    const postsByUser = usePostStore((state) => state.postsByUser)
+    const setPostsByUser = usePostStore((state) => state.setPostsByUser)
+    const clearUserPosts = usePostStore((state) => state.clearUserPosts)
+    const isEditProfileOpen = useGeneralStore((state) => state.isEditProfileOpen)
+    const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
+    const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
+    const [isFollowing, setIsFollowing] = useState<boolean>(false)
+    // Bumped after a follow or unfollow lands, to re-read the follower count.
+    const [followRevision, setFollowRevision] = useState<number>(0)
     type ProfileTab = 'posts' | 'liked' | 'saved' | 'reposts'
     const [activeTab, setActiveTab] = useState<ProfileTab>('posts')
     const [likedPosts, setLikedPosts] = useState<PostWithProfile[]>([])
@@ -34,7 +39,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
     const [repostedPosts, setRepostedPosts] = useState<PostWithProfile[]>([])
     const [isLoadingTab, setIsLoadingTab] = useState<boolean>(false)
     const [tabError, setTabError] = useState<boolean>(false)
-    const isOwnProfile = contextUser?.user?.id == params?.id
+    const isOwnProfile = viewerId == params?.id
 
     const [summary, setSummary] = useState<ProfileSummary | null>(null)
     const [statsError, setStatsError] = useState<boolean>(false)
@@ -44,9 +49,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
     const [isProfileMissing, setIsProfileMissing] = useState<boolean>(false)
     const [tabReloadKey, setTabReloadKey] = useState<number>(0)
 
-    // One row from get_profile drives the whole header. The page previously
-    // also pulled the same profile through useProfileStore, so every visit
-    // fetched it twice.
+    // One row from get_profile drives the whole header, follow state included.
     const currentProfile = summary
     const followersCount = summary?.follower_count ?? 0
     const followingCount = summary?.following_count ?? 0
@@ -66,6 +69,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
                 const result = await fetchProfile(params.id)
                 if (!active) return
                 setSummary(result)
+                setIsFollowing(Boolean(result?.is_following))
                 setIsProfileMissing(result === null)
             } catch (error) {
                 console.error(error)
@@ -75,17 +79,11 @@ const Profile = ({ params }: ProfilePageTypes) => {
 
         loadSummary()
         return () => { active = false }
-    }, [params?.id, followId])
+    }, [params?.id, viewerId, followRevision])
 
     useEffect(() => {
-        const checkFollow = async () => {
-            if (!contextUser?.user?.id || !params?.id || contextUser.user.id === params?.id) return;
-            const id = await useIsFollowing(contextUser.user.id, params.id);
-            setFollowId(id);
-        }
-        checkFollow();
         setPostsByUser(params?.id)
-    }, [contextUser?.user?.id, params?.id])
+    }, [viewerId, params?.id, setPostsByUser])
 
     /**
      * postsByUser is a single shared slot in the feed store, so navigating from
@@ -101,7 +99,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
         setRepostedPosts([])
         setSummary(null)
         setIsProfileMissing(false)
-        setFollowId(null)
+        setIsFollowing(false)
         setActiveTab('posts')
     }, [params?.id, clearUserPosts])
 
@@ -167,33 +165,27 @@ const Profile = ({ params }: ProfilePageTypes) => {
     const [isFollowLoading, setIsFollowLoading] = useState<boolean>(false)
 
     const toggleFollow = useCallback(async () => {
-        if (!contextUser?.user?.id) {
+        if (!viewerId) {
             setIsLoginOpen(true)
             return
         }
         if (!params?.id || isFollowLoading) return
 
         setIsFollowLoading(true)
-        const previous = followId
+        const wasFollowing = isFollowing
 
         try {
-            if (previous) {
-                setFollowId(null)
-                await useDeleteFollow(previous)
-            } else {
-                // useCreateFollow already returns the new row id; the old code
-                // threw it away and issued a second query to read it back.
-                const id = await useCreateFollow(contextUser.user.id, params.id)
-                setFollowId(id)
-            }
+            setIsFollowing(!wasFollowing)
+            await setFollowing(viewerId, params.id, !wasFollowing)
+            setFollowRevision((revision) => revision + 1)
         } catch (error) {
             console.error(error)
-            setFollowId(previous)
-            showToast(previous ? 'Could not unfollow' : 'Could not follow', 'error')
+            setIsFollowing(wasFollowing)
+            showToast(wasFollowing ? 'Could not unfollow' : 'Could not follow', 'error')
         } finally {
             setIsFollowLoading(false)
         }
-    }, [contextUser?.user?.id, followId, isFollowLoading, params?.id, setIsLoginOpen]);
+    }, [isFollowLoading, isFollowing, params?.id, setIsLoginOpen, viewerId]);
 
   if (isProfileMissing) {
     return (
@@ -271,10 +263,10 @@ const Profile = ({ params }: ProfilePageTypes) => {
                             <button
                                 onClick={toggleFollow}
                                 className={`flex item-center rounded-md py-1.5 px-8 mt-3 text-[15px] text-white font-semibold ${
-                                    followId ? 'bg-gray-400' : 'bg-[#F02C56]'
+                                    isFollowing ? 'bg-gray-400' : 'bg-[#F02C56]'
                                 }`}
                             >
-                                {followId ? 'Following' : 'Follow'}
+                                {isFollowing ? 'Following' : 'Follow'}
                             </button>
                         )}
                         <button

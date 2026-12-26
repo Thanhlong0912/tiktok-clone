@@ -1,5 +1,4 @@
-const VIDEO_VOLUME_PREF_KEY = 'tiktok-clone-video-volume'
-const VIDEO_VOLUME_CHANGE_EVENT = 'tiktok-clone-video-volume-change'
+import { createPreference } from './preference'
 
 export const DEFAULT_VIDEO_VOLUME = 1
 
@@ -24,39 +23,13 @@ export const clampVolume = (value: unknown): number => {
   return Math.min(1, Math.max(0, parsed))
 }
 
-export const getVideoVolume = () => {
-  if (typeof window === 'undefined') {
-    return DEFAULT_VIDEO_VOLUME
-  }
+const preference = createPreference<number>({
+  key: 'tiktok-clone-video-volume',
+  event: 'tiktok-clone-video-volume-change',
+  fallback: DEFAULT_VIDEO_VOLUME,
+  parse: clampVolume,
+})
 
-  const stored = window.localStorage.getItem(VIDEO_VOLUME_PREF_KEY)
-  if (stored === null) {
-    return DEFAULT_VIDEO_VOLUME
-  }
-
-  return clampVolume(stored)
-}
-
-export const setVideoVolume = (volume: number) => {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  const clamped = clampVolume(volume)
-  window.localStorage.setItem(VIDEO_VOLUME_PREF_KEY, String(clamped))
-  window.dispatchEvent(new CustomEvent<number>(VIDEO_VOLUME_CHANGE_EVENT, { detail: clamped }))
-}
-
-export const subscribeToVideoVolume = (onChange: (volume: number) => void) => {
-  if (typeof window === 'undefined') {
-    return () => {}
-  }
-
-  const handler = (event: Event) => {
-    const customEvent = event as CustomEvent<number>
-    onChange(clampVolume(customEvent.detail))
-  }
-
-  window.addEventListener(VIDEO_VOLUME_CHANGE_EVENT, handler)
-  return () => window.removeEventListener(VIDEO_VOLUME_CHANGE_EVENT, handler)
-}
+export const getVideoVolume = preference.get
+export const setVideoVolume = preference.set
+export const subscribeToVideoVolume = preference.subscribe

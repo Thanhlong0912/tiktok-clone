@@ -1,5 +1,4 @@
-const VIDEO_SPEED_PREF_KEY = 'tiktok-clone-video-speed'
-const VIDEO_SPEED_CHANGE_EVENT = 'tiktok-clone-video-speed-change'
+import { createPreference } from './preference'
 
 export const DEFAULT_VIDEO_SPEED = 1
 
@@ -24,34 +23,14 @@ export const normalizeSpeed = (value: unknown): PlaybackSpeed => {
   return PLAYBACK_SPEEDS.find((speed) => speed === parsed) ?? DEFAULT_VIDEO_SPEED
 }
 
-export const getVideoSpeed = (): PlaybackSpeed => {
-  if (typeof window === 'undefined') {
-    return DEFAULT_VIDEO_SPEED
-  }
+const preference = createPreference<PlaybackSpeed>({
+  key: 'tiktok-clone-video-speed',
+  event: 'tiktok-clone-video-speed-change',
+  fallback: DEFAULT_VIDEO_SPEED,
+  parse: normalizeSpeed,
+})
 
-  return normalizeSpeed(window.localStorage.getItem(VIDEO_SPEED_PREF_KEY))
-}
-
-export const setVideoSpeed = (speed: number) => {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  const normalized = normalizeSpeed(speed)
-  window.localStorage.setItem(VIDEO_SPEED_PREF_KEY, String(normalized))
-  window.dispatchEvent(new CustomEvent<number>(VIDEO_SPEED_CHANGE_EVENT, { detail: normalized }))
-}
-
-export const subscribeToVideoSpeed = (onChange: (speed: PlaybackSpeed) => void) => {
-  if (typeof window === 'undefined') {
-    return () => {}
-  }
-
-  const handler = (event: Event) => {
-    const customEvent = event as CustomEvent<number>
-    onChange(normalizeSpeed(customEvent.detail))
-  }
-
-  window.addEventListener(VIDEO_SPEED_CHANGE_EVENT, handler)
-  return () => window.removeEventListener(VIDEO_SPEED_CHANGE_EVENT, handler)
-}
+export const getVideoSpeed = preference.get
+/** Takes any number: a rate that is not on the list snaps to the default. */
+export const setVideoSpeed = (speed: number) => preference.set(normalizeSpeed(speed))
+export const subscribeToVideoSpeed = preference.subscribe

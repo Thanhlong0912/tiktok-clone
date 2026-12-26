@@ -81,12 +81,6 @@ const mapRows = (data: unknown): PostWithProfile[] =>
 
 export type FeedKind = 'for-you' | 'following'
 
-export interface FeedPage {
-  posts: PostWithProfile[]
-  /** The session get_feed used, so the next page can dedup against it. */
-  session: string
-}
-
 export async function fetchFeed(
   kind: FeedKind,
   cursor: FeedCursor | null,
@@ -243,91 +237,68 @@ export async function reportContent(
   return (data as string) ?? null
 }
 
-/**
- * Blocks are enforced in every feed, search, profile and notification RPC, but
- * nothing in the UI ever wrote to the table -- so the whole mechanism could only
- * ever operate on an empty set. RLS scopes the row to the blocker, which is also
- * what stops the blocked user discovering they were blocked.
- */
-export async function blockUser(userId: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-  const blockerId = auth.user?.id
-  if (!blockerId) throw new Error('You must be logged in to block someone')
-  if (blockerId === userId) throw new Error('You cannot block yourself')
+type AccountRelation = 'block' | 'mute'
 
+const RELATION = {
+  block: { table: 'blocks', actor: 'blocker_id', target: 'blocked_id', verb: 'block' },
+  mute: { table: 'mutes', actor: 'muter_id', target: 'muted_id', verb: 'mute' },
+} as const
+
+/**
+ * The signed-in viewer's id, from the local session. RLS checks the actor on
+ * every one of these writes, so asking the auth server first added a round trip
+ * and no safety.
+ */
+async function getViewerId(): Promise<string | undefined> {
+  const { data } = await supabase.auth.getSession()
+  return data.session?.user.id
+}
+
+async function addRelation(kind: AccountRelation, userId: string): Promise<void> {
+  const { table, actor, target, verb } = RELATION[kind]
+  const viewerId = await getViewerId()
+  if (!viewerId) throw new Error(`You must be logged in to ${verb} someone`)
+  if (viewerId === userId) throw new Error(`You cannot ${verb} yourself`)
+
+  const row: Record<string, string> = { [actor]: viewerId, [target]: userId }
   const { error } = await supabase
-    .from('blocks')
+    .from(table as string)
     // ignoreDuplicates for the reason likeComment spells out: without it
     // PostgREST emits ON CONFLICT DO UPDATE, which requires UPDATE on the
-    // table. blocks still grants it, so this works either way today -- but the
-    // payload is the key and nothing else, so the merge can only ever rewrite a
-    // row with itself, leaving created_at untouched. DO NOTHING says that
-    // outright, and keeps working if the column-grant hardening 0006 and 0007
-    // applied to posts, profiles and comment_likes ever reaches this table.
-    .upsert(
-      { blocker_id: blockerId, blocked_id: userId },
-      { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true }
-    )
+    // table. The payload is the key and nothing else, so DO NOTHING says what
+    // is meant and keeps working if that grant is ever withdrawn.
+    .upsert(row, { onConflict: `${actor},${target}`, ignoreDuplicates: true })
 
   if (error) throw error
 }
 
-export async function unblockUser(userId: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-  const blockerId = auth.user?.id
-  if (!blockerId) return
+async function removeRelation(kind: AccountRelation, userId: string): Promise<void> {
+  const { table, actor, target } = RELATION[kind]
+  const viewerId = await getViewerId()
+  if (!viewerId) return
 
-  const { error } = await supabase
-    .from('blocks')
-    .delete()
-    .eq('blocker_id', blockerId)
-    .eq('blocked_id', userId)
+  const { error } = await supabase.from(table).delete().eq(actor, viewerId).eq(target, userId)
 
   if (error) throw error
 }
 
 /**
- * Mute is the softer half of the pair blocks belong to, and it had exactly the
- * same problem: get_feed has filtered public.mutes since 0002, but nothing in
- * the app ever wrote a row, so the filter could only ever run against an empty
- * set.
- *
- * Scope matters for the copy at the call site. get_feed hides muted creators;
- * get_following_feed does NOT, and neither do search, profiles or comments
- * outside the thread reads added in 0007. So a mute means "stop recommending
- * them", not "hide them" -- which is the distinction from blockUser above, and
- * why they are separate actions rather than one with a strength dial.
+ * Blocks are enforced in every feed, search, profile and notification RPC. RLS
+ * scopes the row to the blocker, which is also what stops the blocked user
+ * discovering they were blocked.
  */
-export async function muteUser(userId: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-  const muterId = auth.user?.id
-  if (!muterId) throw new Error('You must be logged in to mute someone')
-  if (muterId === userId) throw new Error('You cannot mute yourself')
+export const blockUser = (userId: string) => addRelation('block', userId)
+export const unblockUser = (userId: string) => removeRelation('block', userId)
 
-  const { error } = await supabase
-    .from('mutes')
-    // ignoreDuplicates, for the reason given above blockUser's upsert.
-    .upsert(
-      { muter_id: muterId, muted_id: userId },
-      { onConflict: 'muter_id,muted_id', ignoreDuplicates: true }
-    )
-
-  if (error) throw error
-}
-
-export async function unmuteUser(userId: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-  const muterId = auth.user?.id
-  if (!muterId) return
-
-  const { error } = await supabase
-    .from('mutes')
-    .delete()
-    .eq('muter_id', muterId)
-    .eq('muted_id', userId)
-
-  if (error) throw error
-}
+/**
+ * Mute is the softer half of the pair. Scope matters for the copy at the call
+ * site: get_feed hides muted creators; get_following_feed does NOT, and neither
+ * do search, profiles or comments outside the thread reads added in 0007. So a
+ * mute means "stop recommending them", not "hide them" -- which is why these
+ * are separate actions rather than one with a strength dial.
+ */
+export const muteUser = (userId: string) => addRelation('mute', userId)
+export const unmuteUser = (userId: string) => removeRelation('mute', userId)
 
 export interface TrendingHashtag {
   tag: string

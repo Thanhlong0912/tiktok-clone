@@ -56,7 +56,7 @@ const CaptionComposer = ({
   placeholder = 'Share what this post is about...',
 }: CaptionComposerProps) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const { allPosts } = usePostStore()
+  const allPosts = usePostStore((state) => state.allPosts)
   const contextUser = useUser()
   const [activeToken, setActiveToken] = useState<ActiveToken | null>(null)
   const [candidateUsers, setCandidateUsers] = useState<RandomUsers[]>([])

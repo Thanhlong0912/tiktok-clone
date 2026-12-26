@@ -56,7 +56,7 @@ const COPY: Record<
  */
 const PrivacySettingsPage = () => {
   const { user, isCheckingUser } = useUser() || {}
-  const { setIsLoginOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
   const [blocked, setBlocked] = useState<ModeratedAccount[]>([])
   const [muted, setMuted] = useState<ModeratedAccount[]>([])

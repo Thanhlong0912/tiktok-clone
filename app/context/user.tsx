@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { supabase } from "@/libs/supabase"
 import { User, UserContextTypes } from '../types';
 import { useRouter } from 'next/navigation';
@@ -16,15 +16,25 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // gated page flash its loading state again.
   const [isCheckingUser, setIsCheckingUser] = useState<boolean>(true);
 
-  const checkUser = async () => {
+  // The newest check wins. Signing in or out starts another while the first may
+  // still be waiting on the network, and a late answer from the old one would
+  // put the previous session back.
+  const latestCheckRef = useRef<number>(0)
+
+  const checkUser = useCallback(async () => {
+    const check = ++latestCheckRef.current
+    const isStale = () => check !== latestCheckRef.current
+
     try {
       const { data: { user: authUser } } = await supabase.auth.getUser()
+      if (isStale()) return
       if (!authUser) {
         setUser(null)
         return
       }
 
       const profile = await useGetProfileByUserId(authUser.id)
+      if (isStale()) return
 
       setUser({
         id: authUser.id,
@@ -33,11 +43,11 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         image: profile?.image,
       });
     } catch (error) {
-      setUser(null);
+      if (!isStale()) setUser(null);
     } finally {
-      setIsCheckingUser(false)
+      if (!isStale()) setIsCheckingUser(false)
     }
-  };
+  }, []);
 
   useEffect(() => {
     checkUser()
@@ -47,9 +57,9 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     })
 
     return () => subscription.unsubscribe()
-  }, []);
+  }, [checkUser]);
 
-  const register = async (name: string, email: string, password: string) => {
+  const register = useCallback(async (name: string, email: string, password: string) => {
 
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -71,9 +81,9 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       console.error(error);
       throw error;
     }
-  };
+  }, [checkUser]);
 
-  const login = async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
 
@@ -84,23 +94,31 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       console.error(error);
       throw error;
     }
-  };
+  }, [checkUser]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       const { error } = await supabase.auth.signOut()
 
       if (error) throw error
 
+      latestCheckRef.current += 1
       setUser(null);
+      setIsCheckingUser(false)
       router.refresh()
     } catch (error) {
       console.error(error);
     }
-  };
+  }, [router]);
+
+  // A new object here re-renders every useUser() consumer.
+  const value = useMemo(
+    () => ({ user, isCheckingUser, register, login, logout, checkUser }),
+    [user, isCheckingUser, register, login, logout, checkUser]
+  )
 
   return (
-      <UserContext.Provider value={{ user, isCheckingUser, register, login, logout, checkUser }}>
+      <UserContext.Provider value={value}>
           {children}
       </UserContext.Provider>
   );

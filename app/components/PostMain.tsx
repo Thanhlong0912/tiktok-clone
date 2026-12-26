@@ -1,27 +1,21 @@
-import moment from 'moment'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AiFillHeart, AiOutlineRetweet } from 'react-icons/ai'
-import { BsFillPlayFill, BsBookmark, BsBookmarkFill } from 'react-icons/bs'
-import { FaCommentDots, FaRegCopy, FaShare } from 'react-icons/fa'
-import { FiShare } from 'react-icons/fi'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AiFillHeart } from 'react-icons/ai'
+import { BsFillPlayFill } from 'react-icons/bs'
 import { ImMusic } from 'react-icons/im'
 import { IoClose } from 'react-icons/io5'
 import { formatCount } from '../utils/formatNumber'
 import { showToast } from '../utils/toast'
-import { createInteraction, deleteInteraction } from '../utils/socialInteractions'
-import { recordShare } from '../utils/feed'
 import { getHandles } from '../utils/handleLookup'
 import { feedWatchSession } from '../utils/feedWatch'
 import { useUser } from '../context/user'
 import { createBucketUrl } from '../hooks/useCreateBucketUrl'
-import useCreateFollow from '../hooks/useCreateFollow'
-import useCreateLike from '../hooks/useCreateLike'
-import useDeleteFollow from '../hooks/useDeleteFollow'
-import useDeleteLike from '../hooks/useDeleteLike'
-import useIsFollowing from '../hooks/useIsFollowing'
+import usePostEngagement from '../hooks/usePostEngagement'
 import CommentThread from './post/CommentThread'
+import FeedActionRail from './post/feed/FeedActionRail'
+import FeedSeekBar from './post/feed/FeedSeekBar'
+import FeedShareSheet from './post/feed/FeedShareSheet'
 import { useGeneralStore } from '../stores/general'
 import { PostMainCompTypes } from '../types'
 import { isFloatingVideo, pauseOtherVideos, pauseVideosDuringNavigation, rememberVideoPlayback } from '../utils/videoPlayback'
@@ -58,10 +52,6 @@ import VolumeControl from './VolumeControl'
  * Mobile and desktop share one DOM tree and diverge with responsive classes.
  */
 
-// Follow state is the one thing not carried on the post row for the detail
-// page's sake, so keep a small session cache keyed by both users.
-const followStateByPair = new Map<string, string | null>()
-
 const PostMain = ({
   post,
   feedIndex,
@@ -73,13 +63,20 @@ const PostMain = ({
   onFloatingPlayerChange,
 }: PostMainCompTypes) => {
   const { user } = useUser() || {}
-  const {
-    setIsLoginOpen,
-    isFeedCommentsOpen,
-    setIsFeedCommentsOpen,
-    activeFeedPostId,
-    setActiveFeedPostId,
-  } = useGeneralStore()
+  // One selector per field: the store also changes on every swipe and every
+  // modal, and a card that subscribed to all of it re-rendered for each.
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
+  const isFeedCommentsOpen = useGeneralStore((state) => state.isFeedCommentsOpen)
+  const setIsFeedCommentsOpen = useGeneralStore((state) => state.setIsFeedCommentsOpen)
+  const setActiveFeedPostId = useGeneralStore((state) => state.setActiveFeedPostId)
+  /**
+   * The panel is open feed-wide, but only the active card draws it. That is
+   * what makes it follow the viewer from video to video instead of staying
+   * stuck on the card it was opened from.
+   */
+  const isCommentsSheetOpen = useGeneralStore(
+    (state) => state.isFeedCommentsOpen && state.activeFeedPostId === post.id
+  )
   const router = useRouter()
 
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -93,7 +90,6 @@ const PostMain = ({
   const pendingCommentFocusRef = useRef<boolean>(false)
   const isOpeningPostDetailRef = useRef<boolean>(false)
 
-  const [followId, setFollowId] = useState<string | null>(post.is_following ? 'known' : null)
   const [isVideoPaused, setIsVideoPaused] = useState<boolean>(false)
   const [showHeartBurst, setShowHeartBurst] = useState<boolean>(false)
 
@@ -103,27 +99,21 @@ const PostMain = ({
   // blank on first paint.
   const [authorHandle, setAuthorHandle] = useState<string>('')
 
-  // Seeded from the post row -- no fetch.
-  const [likesCount, setLikesCount] = useState<number>(post.like_count)
-  const [commentsCount, setCommentsCount] = useState<number>(post.comment_count)
-  const [savesCount, setSavesCount] = useState<number>(post.save_count)
-  const [repostCount, setRepostCount] = useState<number>(post.repost_count)
-  const [userLiked, setUserLiked] = useState<boolean>(post.is_liked)
-  const [userSaved, setUserSaved] = useState<boolean>(post.is_saved)
-  const [userReposted, setUserReposted] = useState<boolean>(post.is_reposted)
+  const patchPost = useCallback(
+    (patch: Parameters<NonNullable<PostMainCompTypes['onPostChange']>>[1]) => {
+      onPostChange?.(post.id, patch)
+    },
+    [onPostChange, post.id]
+  )
 
-  const [activeLikeId, setActiveLikeId] = useState<string | null>(null)
-  const [saveId, setSaveId] = useState<string | null>(null)
-  const [repostId, setRepostId] = useState<string | null>(null)
-  const [isLikeLoading, setIsLikeLoading] = useState<boolean>(false)
-  const [isSaveLoading, setIsSaveLoading] = useState<boolean>(false)
-  const [isRepostLoading, setIsRepostLoading] = useState<boolean>(false)
+  // Seeded from the post row -- no fetch -- and written back to it, so the
+  // numbers stay correct when the viewer scrolls away and back.
+  const engagement = usePostEngagement(post, patchPost)
+  const { userLiked, toggleLike } = engagement
 
   const [isShareSheetOpen, setIsShareSheetOpen] = useState<boolean>(false)
-  const [canNativeShare, setCanNativeShare] = useState<boolean>(false)
   const [videoPreloadMode, setVideoPreloadMode] = useState<'metadata' | 'auto'>('metadata')
   const [isMediaActive, setIsMediaActive] = useState<boolean>(false)
-  const [videoProgress, setVideoProgress] = useState<number>(0)
   const [mediaFailed, setMediaFailed] = useState<boolean>(false)
 
   const [isFloatingPlayerSupported, setIsFloatingPlayerSupported] = useState<boolean>(false)
@@ -145,25 +135,6 @@ const PostMain = ({
     [post.video_url, postIsImage]
   )
 
-  // Keep local state in step when the store replaces the row (refresh, patch).
-  useEffect(() => {
-    setLikesCount(post.like_count)
-    setCommentsCount(post.comment_count)
-    setSavesCount(post.save_count)
-    setRepostCount(post.repost_count)
-    setUserLiked(post.is_liked)
-    setUserSaved(post.is_saved)
-    setUserReposted(post.is_reposted)
-  }, [
-    post.like_count,
-    post.comment_count,
-    post.save_count,
-    post.repost_count,
-    post.is_liked,
-    post.is_saved,
-    post.is_reposted,
-  ])
-
   useEffect(() => {
     let active = true
 
@@ -175,43 +146,6 @@ const PostMain = ({
       active = false
     }
   }, [post.profile.user_id])
-
-  useEffect(() => {
-    const checkFollow = async () => {
-      if (!user?.id || !post.profile.user_id || user.id === post.profile.user_id) {
-        setFollowId(null)
-        return
-      }
-
-      const followKey = `${user.id}:${post.profile.user_id}`
-      const cached = followStateByPair.get(followKey)
-      if (cached !== undefined) {
-        setFollowId(cached)
-        return
-      }
-
-      // get_feed already told us whether we follow them; only the row id is
-      // missing, and that is only needed to unfollow.
-      if (!post.is_following) {
-        followStateByPair.set(followKey, null)
-        setFollowId(null)
-        return
-      }
-
-      const id = await useIsFollowing(user.id, post.profile.user_id)
-      followStateByPair.set(followKey, id)
-      setFollowId(id)
-    }
-
-    checkFollow()
-  }, [user?.id, post.profile.user_id, post.is_following])
-
-  const patchUp = useCallback(
-    (patch: Parameters<NonNullable<PostMainCompTypes['onPostChange']>>[1]) => {
-      onPostChange?.(post.id, patch)
-    },
-    [onPostChange, post.id]
-  )
 
   // ---------------------------------------------------------------- playback
 
@@ -227,51 +161,13 @@ const PostMain = ({
     speed,
   })
 
-  const handleVideoProgress = useCallback((event: React.SyntheticEvent<HTMLVideoElement>) => {
+  const sampleWatch = useCallback((event: React.SyntheticEvent<HTMLVideoElement>) => {
     const video = event.currentTarget
-    if (video.duration > 0) {
-      setVideoProgress((video.currentTime / video.duration) * 100)
-    }
-
     feedWatchSession.sample(post.id, {
       currentTime: video.currentTime,
       duration: video.duration,
     })
   }, [post.id])
-
-  const seekVideoFromPointer = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      const targetVideo = videoRef.current
-      if (!targetVideo || !isFinite(targetVideo.duration) || targetVideo.duration <= 0) {
-        return
-      }
-
-      const rect = event.currentTarget.getBoundingClientRect()
-      const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-
-      targetVideo.currentTime = fraction * targetVideo.duration
-      setVideoProgress(fraction * 100)
-    },
-    []
-  )
-
-  /** Keyboard seeking, so the progress bar is usable without a pointer. */
-  const seekFromKeyboard = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const video = videoRef.current
-    if (!video || !isFinite(video.duration) || video.duration <= 0) return
-
-    let next: number | null = null
-    if (event.key === 'ArrowLeft') next = Math.max(0, video.currentTime - 5)
-    if (event.key === 'ArrowRight') next = Math.min(video.duration, video.currentTime + 5)
-    if (event.key === 'Home') next = 0
-    if (event.key === 'End') next = video.duration
-
-    if (next === null) return
-    event.preventDefault()
-    event.stopPropagation()
-    video.currentTime = next
-    setVideoProgress((next / video.duration) * 100)
-  }, [])
 
   /**
    * The observer below reads the sound preference but must not DEPEND on it.
@@ -508,165 +404,6 @@ const PostMain = ({
 
   // -------------------------------------------------------------- engagement
 
-  const toggleFollow = useCallback(async () => {
-    if (!user?.id) {
-      setIsLoginOpen(true)
-      return
-    }
-
-    const key = `${user.id}:${post.profile.user_id}`
-
-    if (followId) {
-      const previous = followId
-      setFollowId(null)
-      followStateByPair.set(key, null)
-      patchUp({ is_following: false })
-
-      try {
-        // 'known' is the placeholder used when get_feed said we follow them but
-        // we never needed the row id; resolve it before deleting.
-        const id = previous === 'known' ? await useIsFollowing(user.id, post.profile.user_id) : previous
-        if (id) await useDeleteFollow(id)
-      } catch (error) {
-        console.error(error)
-        setFollowId(previous)
-        followStateByPair.set(key, previous)
-        patchUp({ is_following: true })
-        showToast('Could not unfollow', 'error')
-      }
-      return
-    }
-
-    setFollowId('known')
-    followStateByPair.set(key, 'known')
-    patchUp({ is_following: true })
-
-    try {
-      const id = await useCreateFollow(user.id, post.profile.user_id)
-      followStateByPair.set(key, id)
-      setFollowId(id)
-    } catch (error) {
-      console.error(error)
-      setFollowId(null)
-      followStateByPair.set(key, null)
-      patchUp({ is_following: false })
-      showToast('Could not follow', 'error')
-    }
-  }, [followId, patchUp, post.profile.user_id, setIsLoginOpen, user?.id])
-
-  /** Optimistic, so like matches the latency of save and repost beside it. */
-  const likeOrUnlike = useCallback(async () => {
-    if (!user?.id) {
-      setIsLoginOpen(true)
-      return
-    }
-    if (isLikeLoading) return
-
-    const wasLiked = userLiked
-    setIsLikeLoading(true)
-    setUserLiked(!wasLiked)
-    setLikesCount((count) => Math.max(0, count + (wasLiked ? -1 : 1)))
-    patchUp({ is_liked: !wasLiked, like_count: Math.max(0, likesCount + (wasLiked ? -1 : 1)) })
-
-    try {
-      if (wasLiked) {
-        const id = activeLikeId
-        if (id) {
-          await useDeleteLike(id)
-        } else {
-          // Liked in a previous session, so we never held the row id.
-          const { supabase } = await import('@/libs/supabase')
-          await supabase.from('likes').delete().eq('user_id', user.id).eq('post_id', post.id)
-        }
-        setActiveLikeId(null)
-      } else {
-        await useCreateLike(user.id, post.id)
-      }
-    } catch (error) {
-      console.error(error)
-      setUserLiked(wasLiked)
-      setLikesCount((count) => Math.max(0, count + (wasLiked ? 1 : -1)))
-      patchUp({ is_liked: wasLiked, like_count: likesCount })
-      showToast(wasLiked ? 'Could not remove your like' : 'Could not like this video', 'error')
-    } finally {
-      setIsLikeLoading(false)
-    }
-  }, [activeLikeId, isLikeLoading, likesCount, patchUp, post.id, setIsLoginOpen, user?.id, userLiked])
-
-  const toggleSave = useCallback(async () => {
-    if (!user?.id) {
-      setIsLoginOpen(true)
-      return
-    }
-    if (isSaveLoading) return
-
-    setIsSaveLoading(true)
-    const wasSaved = userSaved
-    setUserSaved(!wasSaved)
-    setSavesCount((c) => Math.max(0, c + (wasSaved ? -1 : 1)))
-    patchUp({ is_saved: !wasSaved, save_count: Math.max(0, savesCount + (wasSaved ? -1 : 1)) })
-
-    try {
-      if (wasSaved) {
-        if (saveId) {
-          await deleteInteraction('save', saveId)
-        } else {
-          const { supabase } = await import('@/libs/supabase')
-          await supabase.from('saves').delete().eq('user_id', user.id).eq('post_id', post.id)
-        }
-        setSaveId(null)
-      } else {
-        const id = await createInteraction('save', user.id, post.id)
-        setSaveId(id)
-      }
-    } catch (error) {
-      console.error(error)
-      setUserSaved(wasSaved)
-      setSavesCount((c) => Math.max(0, c + (wasSaved ? 1 : -1)))
-      patchUp({ is_saved: wasSaved, save_count: savesCount })
-      showToast(wasSaved ? 'Could not remove from saved' : 'Could not save video', 'error')
-    } finally {
-      setIsSaveLoading(false)
-    }
-  }, [isSaveLoading, patchUp, post.id, saveId, savesCount, setIsLoginOpen, user?.id, userSaved])
-
-  const toggleRepost = useCallback(async () => {
-    if (!user?.id) {
-      setIsLoginOpen(true)
-      return
-    }
-    if (isRepostLoading) return
-
-    setIsRepostLoading(true)
-    const wasReposted = userReposted
-    setUserReposted(!wasReposted)
-    setRepostCount((c) => Math.max(0, c + (wasReposted ? -1 : 1)))
-    patchUp({ is_reposted: !wasReposted, repost_count: Math.max(0, repostCount + (wasReposted ? -1 : 1)) })
-
-    try {
-      if (wasReposted) {
-        if (repostId) {
-          await deleteInteraction('repost', repostId)
-        } else {
-          const { supabase } = await import('@/libs/supabase')
-          await supabase.from('reposts').delete().eq('user_id', user.id).eq('post_id', post.id)
-        }
-        setRepostId(null)
-      } else {
-        const id = await createInteraction('repost', user.id, post.id)
-        setRepostId(id)
-      }
-    } catch (error) {
-      console.error(error)
-      setUserReposted(wasReposted)
-      setRepostCount((c) => Math.max(0, c + (wasReposted ? 1 : -1)))
-      patchUp({ is_reposted: wasReposted, repost_count: repostCount })
-      showToast(wasReposted ? 'Could not remove repost' : 'Could not repost video', 'error')
-    } finally {
-      setIsRepostLoading(false)
-    }
-  }, [isRepostLoading, patchUp, post.id, repostCount, repostId, setIsLoginOpen, user?.id, userReposted])
-
   const handleDoubleTapLike = useCallback(async () => {
     if (tapTimeoutRef.current) {
       clearTimeout(tapTimeoutRef.current)
@@ -681,9 +418,9 @@ const PostMain = ({
     }
 
     if (!userLiked) {
-      await likeOrUnlike()
+      await toggleLike()
     }
-  }, [likeOrUnlike, setIsLoginOpen, user?.id, userLiked])
+  }, [setIsLoginOpen, toggleLike, user?.id, userLiked])
 
   const handleMobileVideoTap = useCallback(async () => {
     const now = Date.now()
@@ -698,55 +435,7 @@ const PostMain = ({
     lastTapRef.current = now
   }, [handleDoubleTapLike, togglePlayPause])
 
-  // ------------------------------------------------------------------ share
-
-  useEffect(() => {
-    setCanNativeShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function')
-  }, [])
-
-  const postUrl = () => `${window.location.origin}/post/${post.id}/${post.profile.user_id}`
-
-  const copyPostLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(postUrl())
-      recordShare(post.id)
-      showToast('Link copied to clipboard')
-    } catch {
-      showToast('Could not copy link', 'error')
-    }
-    setIsShareSheetOpen(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [post.id, post.profile.user_id])
-
-  const sharePostNative = useCallback(async () => {
-    try {
-      await navigator.share({
-        // The handle, not the display name -- see the authorHandle state above.
-        // It can still be empty if the batched lookup has not resolved, and a
-        // bare "@" reads as broken here exactly as it does on the card, so the
-        // display name carries the title until it lands.
-        title: authorHandle
-          ? `@${authorHandle} on TikTok Clone`
-          : `${post.profile.name} on TikTok Clone`,
-        text: post.text,
-        url: postUrl(),
-      })
-      recordShare(post.id)
-      setIsShareSheetOpen(false)
-    } catch {
-      // Dismissed the native sheet -- not an error.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authorHandle, post.id, post.profile.name, post.profile.user_id, post.text])
-
   // --------------------------------------------------------------- comments
-
-  /**
-   * The panel is open feed-wide, but only the active card draws it. That is
-   * what makes it follow the viewer from video to video instead of staying
-   * stuck on the card it was opened from.
-   */
-  const isCommentsSheetOpen = isFeedCommentsOpen && activeFeedPostId === post.id
 
   const openCommentsSheet = useCallback(() => {
     if (isCommentsSheetOpen) {
@@ -780,22 +469,6 @@ const PostMain = ({
     if (shouldFocusComposer) pendingCommentFocusRef.current = false
   }, [shouldFocusComposer])
 
-  /**
-   * CommentThread owns the thread and reports what it did; the card owns the
-   * counter under the speech bubble and the write-back into the feed store, so
-   * the number stays correct when the viewer scrolls away and back.
-   *
-   * The delta is not always 1: deleting a top-level comment takes its replies
-   * with it via the cascade added in 0007.
-   */
-  const applyCommentDelta = useCallback((delta: number) => {
-    setCommentsCount((count) => {
-      const next = Math.max(0, count + delta)
-      patchUp({ comment_count: next })
-      return next
-    })
-  }, [patchUp])
-
   // ----------------------------------------------------------------- detail
 
   const rememberCurrentPlayback = useCallback(() => {
@@ -819,10 +492,16 @@ const PostMain = ({
 
   // ------------------------------------------------------------------ render
 
-  const railButton =
-    'flex flex-col items-center gap-1 text-xs font-semibold text-white md:text-ink'
-  const railIcon =
-    'inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm transition-transform active:scale-90 md:h-12 md:w-12 md:bg-surface-subtle md:backdrop-blur-none'
+  // One element, placed twice: over the video on mobile, beside it on desktop.
+  const actionRail = (
+    <FeedActionRail
+      post={post}
+      engagement={engagement}
+      onAvatar={() => router.push(`/profile/${post.profile.user_id}`)}
+      onComment={openCommentsSheet}
+      onShare={() => setIsShareSheetOpen(true)}
+    />
+  )
 
   return (
     <div
@@ -887,7 +566,7 @@ const PostMain = ({
                     feedWatchSession.complete(post.id)
                     onVideoEnded(post.id)
                   }}
-                  onTimeUpdate={handleVideoProgress}
+                  onTimeUpdate={sampleWatch}
                   // A fresh src resets playbackRate to defaultPlaybackRate in
                   // several browsers, which silently dropped the chosen speed.
                   onLoadedMetadata={applyPreferences}
@@ -961,9 +640,9 @@ const PostMain = ({
               // the numbers the viewer can see on the rail beside it.
               rankingFacts={{
                 createdAt: post.created_at,
-                likeCount: likesCount,
-                commentCount: commentsCount,
-                isFollowing: Boolean(followId),
+                likeCount: engagement.likesCount,
+                commentCount: engagement.commentsCount,
+                isFollowing: engagement.isFollowing,
               }}
               className="absolute right-4 top-[calc(env(safe-area-inset-top)+16px)] md:right-3 md:top-3"
             />
@@ -989,15 +668,15 @@ const PostMain = ({
                 </Link>
                 {user?.id !== post.profile.user_id ? (
                   <button
-                    onClick={toggleFollow}
-                    aria-pressed={Boolean(followId)}
+                    onClick={engagement.toggleFollow}
+                    aria-pressed={engagement.isFollowing}
                     className={`rounded-md border px-3 py-1.5 text-sm font-semibold md:py-1 md:text-[13px] ${
-                      followId
+                      engagement.isFollowing
                         ? 'border-white/70 bg-white/15 text-white'
                         : 'border-white bg-white text-black'
                     }`}
                   >
-                    {followId ? 'Following' : 'Follow'}
+                    {engagement.isFollowing ? 'Following' : 'Follow'}
                   </button>
                 ) : null}
               </div>
@@ -1017,131 +696,27 @@ const PostMain = ({
               </div>
             </div>
 
-            {/* Progress bar: a real slider, keyboard-seekable. */}
-            {!postIsImage ? (
-              <div
-                role="slider"
-                tabIndex={0}
-                aria-label="Seek video"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(videoProgress)}
-                aria-valuetext={`${Math.round(videoProgress)} percent`}
-                className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] z-20 flex h-6 cursor-pointer touch-none items-end outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:bottom-0 md:h-5"
-                onPointerDown={(event) => {
-                  event.currentTarget.setPointerCapture(event.pointerId)
-                  seekVideoFromPointer(event)
-                }}
-                onPointerMove={(event) => {
-                  if (event.buttons > 0) seekVideoFromPointer(event)
-                }}
-                onKeyDown={seekFromKeyboard}
-              >
-                <div className="h-[3px] w-full bg-white/25 md:h-1">
-                  <div
-                    className="h-full bg-tiktok transition-[width] duration-150 ease-linear"
-                    style={{ width: `${videoProgress}%` }}
-                  />
-                </div>
-              </div>
-            ) : null}
+            {!postIsImage ? <FeedSeekBar videoRef={videoRef} /> : null}
           </div>
 
           {/* Mobile action rail sits over the video; on desktop it moves out. */}
           <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+80px)] right-3 z-20 flex w-[60px] flex-col items-center gap-3.5 md:hidden">
-            <ActionRail
-              post={post}
-              user={user}
-              followId={followId}
-              userLiked={userLiked}
-              userSaved={userSaved}
-              userReposted={userReposted}
-              likesCount={likesCount}
-              commentsCount={commentsCount}
-              savesCount={savesCount}
-              repostCount={repostCount}
-              railButton={railButton}
-              railIcon={railIcon}
-              onAvatar={() => router.push(`/profile/${post.profile.user_id}`)}
-              onFollow={toggleFollow}
-              onLike={likeOrUnlike}
-              onComment={openCommentsSheet}
-              onSave={toggleSave}
-              onRepost={toggleRepost}
-              onShare={() => setIsShareSheetOpen(true)}
-            />
+            {actionRail}
           </div>
         </div>
 
         {/* Desktop action rail, beside the card. */}
         <div className="hidden flex-col items-center gap-4 pb-3 md:flex">
-          <ActionRail
-            post={post}
-            user={user}
-            followId={followId}
-            userLiked={userLiked}
-            userSaved={userSaved}
-            userReposted={userReposted}
-            likesCount={likesCount}
-            commentsCount={commentsCount}
-            savesCount={savesCount}
-            repostCount={repostCount}
-            railButton={railButton}
-            railIcon={railIcon}
-            onAvatar={() => router.push(`/profile/${post.profile.user_id}`)}
-            onFollow={toggleFollow}
-            onLike={likeOrUnlike}
-            onComment={openCommentsSheet}
-            onSave={toggleSave}
-            onRepost={toggleRepost}
-            onShare={() => setIsShareSheetOpen(true)}
-          />
+          {actionRail}
         </div>
       </div>
 
-      {/* Share sheet. Explicitly light so it stays legible over dark video. */}
       {isShareSheetOpen ? (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 md:items-center">
-          <button onClick={() => setIsShareSheetOpen(false)} aria-label="Close share sheet" className="absolute inset-0" />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Share to"
-            className="tt-sheet-up relative w-full rounded-t-2xl bg-white px-4 pt-4 text-[#161823] shadow-[0_12px_48px_rgba(0,0,0,0.4)] md:w-[400px] md:rounded-2xl md:pb-4"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-semibold">Share to</p>
-              <button onClick={() => setIsShareSheetOpen(false)} className="rounded-full bg-[#f1f1f2] p-1" aria-label="Close">
-                <IoClose size={22} />
-              </button>
-            </div>
-
-            <div className="space-y-2 pb-[calc(env(safe-area-inset-bottom)+12px)] md:pb-0">
-              {canNativeShare ? (
-                <button
-                  onClick={sharePostNative}
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-tiktok px-4 py-2.5 text-sm font-semibold text-white hover:bg-tiktok-hover"
-                >
-                  <FiShare size={15} />
-                  Share via...
-                </button>
-              ) : null}
-              <button
-                onClick={copyPostLink}
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-[#e3e3e4] px-4 py-2.5 text-sm font-semibold hover:bg-[#f1f1f2]"
-              >
-                <FaRegCopy size={14} />
-                Copy link
-              </button>
-              <button
-                onClick={() => setIsShareSheetOpen(false)}
-                className="w-full rounded-full bg-[#f1f1f2] px-4 py-2.5 text-sm font-semibold"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+        <FeedShareSheet
+          post={post}
+          authorHandle={authorHandle}
+          onClose={() => setIsShareSheetOpen(false)}
+        />
       ) : null}
 
       {/*
@@ -1165,7 +740,7 @@ const PostMain = ({
           >
             <div className="mb-3 flex items-center justify-between md:mb-0 md:border-b md:border-line md:px-6 md:py-4">
               <p className="text-sm font-semibold md:text-[22px] md:tracking-tight">
-                {commentsCount} comments
+                {engagement.commentsCount} comments
               </p>
               <button
                 onClick={() => setIsFeedCommentsOpen(false)}
@@ -1187,7 +762,7 @@ const PostMain = ({
                 postId={post.id}
                 variant="sheet"
                 autoFocusInput={shouldFocusComposer}
-                onCountChange={applyCommentDelta}
+                onCountChange={engagement.applyCommentDelta}
               />
             </div>
           </div>
@@ -1197,121 +772,5 @@ const PostMain = ({
   )
 }
 
-/** Extracted so the mobile and desktop rails cannot drift apart again. */
-function ActionRail(props: {
-  post: PostMainCompTypes['post']
-  user: { id: string } | null | undefined
-  followId: string | null
-  userLiked: boolean
-  userSaved: boolean
-  userReposted: boolean
-  likesCount: number
-  commentsCount: number
-  savesCount: number
-  repostCount: number
-  railButton: string
-  railIcon: string
-  onAvatar: () => void
-  onFollow: () => void
-  onLike: () => void
-  onComment: () => void
-  onSave: () => void
-  onRepost: () => void
-  onShare: () => void
-}) {
-  const isOwnPost = props.user?.id === props.post.profile.user_id
-
-  return (
-    <>
-      {/*
-        The avatar and the follow badge are SIBLINGS, not nested. The badge used
-        to be a <span onClick> inside the avatar <button>: unfocusable, unlabelled,
-        and a click on it also fired the parent's navigation.
-      */}
-      <div className="relative mb-1 inline-flex h-12 w-12 items-center justify-center">
-        <button
-          onClick={props.onAvatar}
-          aria-label={`Open ${props.post.profile.name}'s profile`}
-          className="h-12 w-12 overflow-hidden rounded-full border-2 border-white md:border-0"
-        >
-          <img
-            className="h-full w-full object-cover"
-            src={createBucketUrl(props.post.profile.image)}
-            alt=""
-          />
-        </button>
-        {!isOwnPost ? (
-          <button
-            onClick={props.onFollow}
-            aria-label={props.followId ? `Unfollow ${props.post.profile.name}` : `Follow ${props.post.profile.name}`}
-            aria-pressed={Boolean(props.followId)}
-            className={`absolute -bottom-2 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full text-[13px] leading-none text-white ${
-              props.followId ? 'bg-white/40 md:bg-ink-soft' : 'bg-tiktok'
-            }`}
-          >
-            {props.followId ? '✓' : '+'}
-          </button>
-        ) : null}
-      </div>
-
-      <button onClick={props.onLike} className={props.railButton} aria-pressed={props.userLiked} aria-label="Like">
-        <span className={props.railIcon}>
-          <AiFillHeart
-            size={28}
-            color={props.userLiked ? '#fe2c55' : undefined}
-            className={props.userLiked ? 'tt-pop' : 'text-white md:text-ink'}
-          />
-        </span>
-        <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] md:drop-shadow-none">
-          {formatCount(props.likesCount)}
-        </span>
-      </button>
-
-      <button onClick={props.onComment} className={props.railButton} aria-label="Comments">
-        <span className={props.railIcon}>
-          <FaCommentDots size={24} className="text-white md:text-ink" />
-        </span>
-        <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] md:drop-shadow-none">
-          {formatCount(props.commentsCount)}
-        </span>
-      </button>
-
-      <button onClick={props.onSave} className={props.railButton} aria-pressed={props.userSaved} aria-label="Save">
-        <span className={props.railIcon}>
-          {props.userSaved ? (
-            <BsBookmarkFill size={22} color="#ffc60a" className="tt-pop" />
-          ) : (
-            <BsBookmark size={22} className="text-white md:text-ink" />
-          )}
-        </span>
-        <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] md:drop-shadow-none">
-          {formatCount(props.savesCount)}
-        </span>
-      </button>
-
-      <button onClick={props.onRepost} className={props.railButton} aria-pressed={props.userReposted} aria-label="Repost">
-        <span className={props.railIcon}>
-          <AiOutlineRetweet
-            size={24}
-            color={props.userReposted ? '#25f4ee' : undefined}
-            className={props.userReposted ? '' : 'text-white md:text-ink'}
-          />
-        </span>
-        <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] md:drop-shadow-none">
-          {formatCount(props.repostCount)}
-        </span>
-      </button>
-
-      <button onClick={props.onShare} className={props.railButton} aria-label="Share">
-        <span className={props.railIcon}>
-          <FaShare size={22} className="text-white md:text-ink" />
-        </span>
-        <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] md:drop-shadow-none">
-          {formatCount(props.post.share_count) || 'Share'}
-        </span>
-      </button>
-    </>
-  )
-}
-
-export default PostMain
+// Its props are stable, so scrolling re-renders only the cards that changed.
+export default memo(PostMain)

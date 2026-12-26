@@ -7,6 +7,7 @@ import { IoClose } from 'react-icons/io5'
 import SingleComment from './SingleComment'
 import ClientOnly from '../ClientOnly'
 import { useUser } from '@/app/context/user'
+import useIsCurrent from '@/app/hooks/useIsCurrent'
 import { useGeneralStore } from '@/app/stores/general'
 import { showToast } from '@/app/utils/toast'
 import {
@@ -77,7 +78,7 @@ const CommentThread = ({
   className = '',
 }: CommentThreadProps) => {
   const { user } = useUser() || {}
-  const { setIsLoginOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
   const [comments, setComments] = useState<CommentNode[]>([])
   const [cursor, setCursor] = useState<CommentCursor | null>(null)
@@ -136,12 +137,15 @@ const CommentThread = ({
     }
   }, [postId, reloadKey])
 
+  const isCurrentPost = useIsCurrent(postId)
+
   const loadMore = useCallback(async () => {
     if (isPaging || !hasMore || !cursor) return
 
     setIsPaging(true)
     try {
       const page = await fetchPostComments(postId, cursor, COMMENT_PAGE_SIZE)
+      if (!isCurrentPost(postId)) return
       setComments((current) => mergeCommentPage(current, page))
       setCursor(nextCommentCursor(page))
       setHasMore(page.length >= COMMENT_PAGE_SIZE)
@@ -151,7 +155,7 @@ const CommentThread = ({
     } finally {
       setIsPaging(false)
     }
-  }, [cursor, hasMore, isPaging, postId])
+  }, [cursor, hasMore, isCurrentPost, isPaging, postId])
 
   // --------------------------------------------------------------- replies
 
@@ -342,6 +346,7 @@ const CommentThread = ({
         // the server owns created_at, the counters and the Creator badge, and
         // a hand-built row would get at least one of them wrong.
         const page = await fetchPostComments(postId, null, COMMENT_PAGE_SIZE)
+        if (!isCurrentPost(postId)) return
         setComments(page)
         setCursor(nextCommentCursor(page))
         setHasMore(page.length >= COMMENT_PAGE_SIZE)
@@ -352,7 +357,7 @@ const CommentThread = ({
     } finally {
       setIsSubmitting(false)
     }
-  }, [draft, isSubmitting, loadReplies, onCountChange, postId, replyTarget, setIsLoginOpen, viewerId])
+  }, [draft, isCurrentPost, isSubmitting, loadReplies, onCountChange, postId, replyTarget, setIsLoginOpen, viewerId])
 
   // ----------------------------------------------------------------- render
 

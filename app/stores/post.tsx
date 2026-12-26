@@ -7,6 +7,7 @@ import {
     type FeedCursor,
 } from '../utils/feedCursor';
 import { PostWithProfile } from '../types';
+import { patchPostInList } from '../utils/engagement';
 
 /**
  * Feed state.
@@ -60,7 +61,16 @@ let session = ''
 let startedAt = ''
 let inFlight: Promise<void> | null = null
 
+// Each names the newest request of its kind. Switching feed, refreshing or
+// opening another post does not cancel the request already in flight, so a
+// response is applied only if nothing newer has started since.
+let feedGeneration = 0
+let userPostsRequest = 0
+let postByIdRequest = 0
+
 const resetPaging = () => {
+    feedGeneration += 1
+    inFlight = null
     cursor = null
     session = createFeedSession()
     startedAt = new Date().toISOString()
@@ -83,7 +93,7 @@ export const usePostStore = create<PostStore>()(
         setFeedKind: (kind: FeedKind) => {
             if (get().feedKind === kind) return
             resetPaging()
-            set({ feedKind: kind, allPosts: [], hasMore: true, feedError: false, pageError: false })
+            set({ feedKind: kind, allPosts: [], hasMore: true, isPageLoading: false, feedError: false, pageError: false })
             void get().setAllPosts()
         },
 
@@ -93,10 +103,13 @@ export const usePostStore = create<PostStore>()(
             if (get().allPosts.length > 0 && session) return
 
             resetPaging()
-            set({ isFeedLoading: true, feedError: false, pageError: false, hasMore: true })
+            const generation = feedGeneration
+            set({ isFeedLoading: true, isPageLoading: false, feedError: false, pageError: false, hasMore: true })
 
             try {
                 const posts = await fetchFeed(get().feedKind, null, session, PAGE_SIZE)
+                if (generation !== feedGeneration) return
+
                 cursor = nextFeedCursor(null, session, posts, startedAt)
                 set({
                     allPosts: posts,
@@ -105,6 +118,7 @@ export const usePostStore = create<PostStore>()(
                 })
             } catch (error) {
                 console.error(error)
+                if (generation !== feedGeneration) return
                 set({ isFeedLoading: false, feedError: true })
             }
         },
@@ -116,11 +130,13 @@ export const usePostStore = create<PostStore>()(
             // first request lands.
             if (inFlight) return inFlight
 
+            const generation = feedGeneration
             set({ isPageLoading: true, pageError: false })
 
             inFlight = (async () => {
                 try {
                     const posts = await fetchFeed(state.feedKind, cursor, session, PAGE_SIZE)
+                    if (generation !== feedGeneration) return
 
                     if (posts.length < 1) {
                         set({ isPageLoading: false, hasMore: false })
@@ -144,13 +160,14 @@ export const usePostStore = create<PostStore>()(
                     })
                 } catch (error) {
                     console.error(error)
+                    if (generation !== feedGeneration) return
                     // hasMore is cleared so the scroll handler stops re-firing
                     // the same failing request on every scroll event, and
                     // pageError distinguishes this from a genuine end of feed
                     // so the UI can offer a retry instead of "all caught up".
                     set({ isPageLoading: false, hasMore: false, pageError: true })
                 } finally {
-                    inFlight = null
+                    if (generation === feedGeneration) inFlight = null
                 }
             })()
 
@@ -164,7 +181,7 @@ export const usePostStore = create<PostStore>()(
 
         refreshFeed: async () => {
             resetPaging()
-            set({ allPosts: [], hasMore: true, feedError: false, pageError: false })
+            set({ allPosts: [], hasMore: true, isPageLoading: false, feedError: false, pageError: false })
             await get().setAllPosts()
         },
 
@@ -173,15 +190,13 @@ export const usePostStore = create<PostStore>()(
         },
 
         patchPost: (postId: string, patch: Partial<PostWithProfile>) => {
-            set({
-                allPosts: get().allPosts.map((post) =>
-                    post.id === postId ? { ...post, ...patch } : post
-                ),
-            })
+            set({ allPosts: patchPostInList(get().allPosts, postId, patch) })
         },
 
         setPostsByUser: async (userId: string) => {
+            const request = ++userPostsRequest
             const result = await fetchUserPosts(userId, 'posts', null)
+            if (request !== userPostsRequest) return
             set({ postsByUser: result });
         },
 
@@ -191,6 +206,7 @@ export const usePostStore = create<PostStore>()(
             // Show the copy we already have while the fresh one loads. Anything
             // else is cleared: without this the previous post stayed on screen
             // while the new one loaded.
+            const request = ++postByIdRequest
             const local =
                 get().allPosts.filter((post) => post.id === postId)[0] ??
                 get().postsByUser.filter((post) => post.id === postId)[0] ??
@@ -200,12 +216,14 @@ export const usePostStore = create<PostStore>()(
 
             try {
                 const result = await fetchPost(postId)
+                if (request !== postByIdRequest) return
                 set({
                     postById: result,
                     postByIdStatus: result ? 'ready' : 'missing',
                 })
             } catch (error) {
                 console.error(error)
+                if (request !== postByIdRequest) return
                 set({ postByIdStatus: 'missing' })
             }
         },

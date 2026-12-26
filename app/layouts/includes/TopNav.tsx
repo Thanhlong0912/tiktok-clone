@@ -24,7 +24,8 @@ const TopNav = () => {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [showMenu, setShowMenu] = useState<boolean>(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
-  const { setIsLoginOpen, setIsEditProfileOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
+  const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([])
 
   // Hashtags come from the hashtags table now. They used to be re-parsed out of

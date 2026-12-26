@@ -12,6 +12,7 @@ import MobileBottomNav from '../components/MobileBottomNav'
 import { useUser } from '../context/user'
 import { useGeneralStore } from '../stores/general'
 import { createBucketUrl } from '../hooks/useCreateBucketUrl'
+import useIsCurrent from '../hooks/useIsCurrent'
 import {
   fetchNotifications,
   markNotificationsRead,
@@ -49,7 +50,7 @@ const TYPE_META: Record<NotificationType, { icon: typeof AiFillHeart; iconClass:
 
 export default function ActivityPage() {
   const { user } = useUser() || {}
-  const { setIsLoginOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('all')
   const [items, setItems] = useState<NotificationItem[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(false)
@@ -111,12 +112,16 @@ export default function ActivityPage() {
     }
   }, [user?.id, reloadKey, tab])
 
+  const listKey = `${user?.id}:${tab}:${reloadKey}`
+  const isCurrentList = useIsCurrent(listKey)
+
   const loadMore = useCallback(async () => {
     if (!cursor || isPaging || !hasMore) return
 
     setIsPaging(true)
     try {
       const page = await fetchNotifications(cursor, 30, TAB_TYPE[tab])
+      if (!isCurrentList(listKey)) return
       setItems((current) => current.concat(page))
       setCursor(nextNotificationCursor(page))
       setHasMore(page.length >= 30)
@@ -125,7 +130,7 @@ export default function ActivityPage() {
     } finally {
       setIsPaging(false)
     }
-  }, [cursor, hasMore, isPaging, tab])
+  }, [cursor, hasMore, isCurrentList, isPaging, listKey, tab])
 
   // The server already returned only this tab's type -- no client filter.
   const visibleItems = items

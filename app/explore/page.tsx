@@ -14,6 +14,7 @@ import ImageSlideshow from '../components/ImageSlideshow'
 import MobileBottomNav from '../components/MobileBottomNav'
 import MainLayout from '../layouts/MainLayout'
 import useCreateBucketUrl, { createBucketUrl } from '../hooks/useCreateBucketUrl'
+import useIsCurrent from '../hooks/useIsCurrent'
 import { getHandles } from '../utils/handleLookup'
 import { getImagePostAudioId, getImagePostIds, isImagePost } from '../utils/postMedia'
 import { normalizeTag } from '../utils/postTags'
@@ -212,6 +213,9 @@ export default function ExplorePage() {
    * Videos tab showed the 12 rows search_top embeds and stopped there, hashtag
    * pages stopped at 30, and discover at 24.
    */
+  const gridKey = `${activeTag}|${cleanQuery}`
+  const isCurrentGrid = useIsCurrent(gridKey)
+
   const loadMoreGrid = useCallback(async () => {
     if (isPagingGrid || !hasMoreGrid || gridPosts.length < 1) return
 
@@ -221,26 +225,29 @@ export default function ExplorePage() {
     try {
       if (activeTag) {
         const next = await fetchPostsByHashtag(activeTag, { ts: last.created_at, id: last.id }, 24)
+        if (!isCurrentGrid(gridKey)) return
         setTagPosts((current) => current.concat(next))
         setHasMoreGrid(next.length >= 24)
       } else if (isSearching) {
         const next = await searchVideos(cleanQuery, { sc: last.score, id: last.id }, 24)
+        if (!isCurrentGrid(gridKey)) return
         setResults((current) => ({ ...current, videos: current.videos.concat(next) }))
         setHasMoreGrid(next.length >= 24)
       } else {
         // Same feed session, so the server keeps deduping against what this
         // page has already shown.
         const next = await fetchFeed('for-you', null, sessionRef.current, 24)
+        if (!isCurrentGrid(gridKey)) return
         setDiscoverPosts((current) => current.concat(next))
         setHasMoreGrid(next.length >= 24)
       }
     } catch (error) {
       console.error(error)
-      setHasMoreGrid(false)
+      if (isCurrentGrid(gridKey)) setHasMoreGrid(false)
     } finally {
       setIsPagingGrid(false)
     }
-  }, [activeTag, cleanQuery, gridPosts, hasMoreGrid, isPagingGrid, isSearching])
+  }, [activeTag, cleanQuery, gridKey, gridPosts, hasMoreGrid, isCurrentGrid, isPagingGrid, isSearching])
 
   // A new query or tag is a new list, so paging starts over.
   useEffect(() => {

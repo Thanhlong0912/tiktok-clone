@@ -167,6 +167,15 @@ This app uses Supabase for Postgres, Auth and Storage. Before running it:
      fixture in `app/utils/handle.test.ts`, the same discipline `mentionKey()` /
      `mention_key` and `normalizeTag` / `normalize_tag` already use elsewhere
      in this codebase.
+   - `0012_handle_reservation_survives_deletion.sql` — keeps a deleted
+     account's handles reserved, so nobody else can inherit its mentions.
+   - `0013_bounded_feed_reads.sql` — same feed, same ranking, bounded reads:
+     `get_feed` probes the watch history per candidate instead of loading all of
+     it, reads at most 100 recent posts per favourite hashtag, and starts from
+     the shorter side when collecting posts by followed accounts.
+   - `0014_saves_are_private.sql` — **required.** Restricts SELECT on `saves` to
+     the owner. Without it, anyone holding the public anon key can read what any
+     account has saved.
 2. **Upload the default avatar.** In Storage → `media`, upload an image named exactly `placeholder-avatar.png`. New profiles point at it until the user picks their own picture. The name must match `NEXT_PUBLIC_PLACEHOLDER_DEAFULT_IMAGE_ID` in `.env` and the default in `handle_new_user()` — extension included.
 3. **Disable email confirmation.** Auth → Providers → Email → turn off "Confirm email", so registering signs the user in straight away. If you leave it on, registration will ask the user to confirm their address first.
 4. **Fill in `.env`.** Copy `.env.example` to `.env` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Project settings → API.

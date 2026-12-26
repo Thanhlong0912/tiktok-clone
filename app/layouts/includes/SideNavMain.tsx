@@ -15,7 +15,8 @@ import MenuItem from './MenuItem'
 import MenuItemFollow from './MenuItemFollow'
 
 const SideNavMain = () => {
-  let { setRandomUsers, randomUsers } = useGeneralStore()
+  const setRandomUsers = useGeneralStore((state) => state.setRandomUsers)
+  const randomUsers = useGeneralStore((state) => state.randomUsers)
 
   const contextUser = useUser()
   const pathname = usePathname()

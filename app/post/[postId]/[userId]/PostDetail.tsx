@@ -68,7 +68,11 @@ import { BsFillPlayFill } from 'react-icons/bs'
 const wheelGesture = { total: 0, lastAt: 0, navigatedAt: 0, hasNavigated: false }
 
 const Post = ({ params }: PostPageTypes) => {
-  const { postById, postByIdStatus, postsByUser, setPostById, setPostsByUser } = usePostStore()
+  const postById = usePostStore((state) => state.postById)
+  const postByIdStatus = usePostStore((state) => state.postByIdStatus)
+  const postsByUser = usePostStore((state) => state.postsByUser)
+  const setPostById = usePostStore((state) => state.setPostById)
+  const setPostsByUser = usePostStore((state) => state.setPostsByUser)
 
   const [isCommentsOpen, setIsCommentsOpen] = useState<boolean>(false)
   const [isSheetDragging, setIsSheetDragging] = useState<boolean>(false)

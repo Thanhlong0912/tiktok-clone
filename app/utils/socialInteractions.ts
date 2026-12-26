@@ -1,65 +1,54 @@
 import { supabase } from '@/libs/supabase'
+import type { EngagementKind } from './engagement'
 
 /**
- * Writes for the engagement features that share the same shape as likes:
- * Save/Bookmark and Repost, backed by the `saves` / `reposts` tables.
+ * Writes for likes, saves, reposts and follows.
  *
  * These stay as DIRECT table writes rather than moving to an RPC. RLS already
- * enforces `auth.uid() = user_id` on the insert, and the counter triggers added
- * in 0002 keep posts.save_count / repost_count exact in the same transaction.
- * Wrapping them in a SECURITY DEFINER function would replace that declarative
- * check with hand-written authorization for no benefit.
+ * enforces `auth.uid() = user_id`, and the counter triggers added in 0002 keep
+ * every counter exact in the same transaction. Wrapping them in a SECURITY
+ * DEFINER function would replace that declarative check with hand-written
+ * authorization for no benefit.
  *
- * The READ side is gone: getInteractionsByPost/ByUser existed only to count
- * rows and to answer "did I save this", and both now arrive with the post from
- * get_feed. They were responsible for 2 of the 5 requests every feed card made,
- * and re-ran in every mounted card on every save anywhere in the feed.
+ * Every row is addressed by its natural key -- (user_id, post_id) or
+ * (user_id, to_user_id), both unique -- so no caller has to look up or hold on
+ * to a row id before it can undo something.
+ *
+ * supabase-js reports a failed write in `error` and does not throw, so each one
+ * is checked here: a caller's rollback only runs if this rejects.
  */
 
-export type InteractionKind = 'save' | 'repost'
-
-export interface Interaction {
-  id: string
-  user_id: string
-  post_id: string
-}
-
-const TABLE: Record<InteractionKind, string> = {
+const TABLE: Record<EngagementKind, string> = {
+  like: 'likes',
   save: 'saves',
   repost: 'reposts',
 }
 
-export const INTERACTION_EVENT = 'tt-interaction-change'
-
-function notifyChange(kind: InteractionKind) {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent(INTERACTION_EVENT, { detail: { kind } }))
-}
-
-export async function createInteraction(
-  kind: InteractionKind,
+export async function setInteraction(
+  kind: EngagementKind,
   userId: string,
-  postId: string
-): Promise<string> {
-  const { data, error } = await supabase
-    .from(TABLE[kind])
-    .insert({ user_id: userId, post_id: postId })
-    .select('id')
-    .single()
+  postId: string,
+  isOn: boolean
+): Promise<void> {
+  const table = supabase.from(TABLE[kind])
+
+  const { error } = isOn
+    ? await table.insert({ user_id: userId, post_id: postId })
+    : await table.delete().eq('user_id', userId).eq('post_id', postId)
 
   if (error) throw error
-
-  notifyChange(kind)
-  return data.id as string
 }
 
-export async function deleteInteraction(
-  kind: InteractionKind,
-  id: string
+export async function setFollowing(
+  userId: string,
+  toUserId: string,
+  isOn: boolean
 ): Promise<void> {
-  const { error } = await supabase.from(TABLE[kind]).delete().eq('id', id)
+  const table = supabase.from('follows')
+
+  const { error } = isOn
+    ? await table.insert({ user_id: userId, to_user_id: toUserId })
+    : await table.delete().eq('user_id', userId).eq('to_user_id', toUserId)
 
   if (error) throw error
-
-  notifyChange(kind)
 }

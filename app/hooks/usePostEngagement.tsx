@@ -1,71 +1,96 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUser } from '../context/user'
 import { useGeneralStore } from '../stores/general'
 import { PostWithProfile } from '../types'
-import { createInteraction, deleteInteraction } from '../utils/socialInteractions'
+import {
+  EMPTY_ENGAGEMENT,
+  isEngaged,
+  readEngagement,
+  restoreEngagement,
+  toggleEngagement,
+  type EngagementKind,
+  type EngagementState,
+} from '../utils/engagement'
 import { recordShare } from '../utils/feed'
+import { setFollowing, setInteraction } from '../utils/socialInteractions'
 import { showToast } from '../utils/toast'
-import useCreateFollow from './useCreateFollow'
-import useCreateLike from './useCreateLike'
-import useDeleteFollow from './useDeleteFollow'
-import useIsFollowing from './useIsFollowing'
+
+const FAILURE: Record<EngagementKind, { on: string; off: string }> = {
+  like: { on: 'Could not like this video', off: 'Could not remove your like' },
+  save: { on: 'Could not save video', off: 'Could not remove from saved' },
+  repost: { on: 'Could not repost video', off: 'Could not remove repost' },
+}
+
+type Action = EngagementKind | 'follow'
+
+const NOTHING_PENDING: Record<Action, boolean> = {
+  like: false,
+  save: false,
+  repost: false,
+  follow: false,
+}
 
 /**
- * Like / save / repost / follow / share for the post detail page.
+ * Like / save / repost / follow / share for one post, on the feed card and the
+ * detail page alike.
  *
- * Moved out of the old CommentsHeader when the detail page put these controls on the
- * player instead of in a header above the comments. Counters and this viewer's
- * own state still come from the post row get_post returned -- no fetch -- and
- * every write is optimistic with a rollback, exactly as before.
+ * Counters and this viewer's own state come from the post row -- no fetch --
+ * and every write is optimistic with a rollback. `onChange` receives each patch,
+ * rollbacks included, so the feed can keep its copy of the row in step.
  */
-const usePostEngagement = (post: PostWithProfile | null) => {
-  const { setIsLoginOpen } = useGeneralStore()
+const usePostEngagement = (
+  post: PostWithProfile | null,
+  onChange?: (patch: Partial<EngagementState>) => void
+) => {
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
   const userId = useUser()?.user?.id
   const postId = post?.id ?? ''
   const authorId = post?.user_id ?? ''
 
-  const [userLiked, setUserLiked] = useState<boolean>(Boolean(post?.is_liked))
-  const [likesCount, setLikesCount] = useState<number>(post?.like_count ?? 0)
-  const [isLikeLoading, setIsLikeLoading] = useState<boolean>(false)
-  const [userSaved, setUserSaved] = useState<boolean>(Boolean(post?.is_saved))
-  const [savesCount, setSavesCount] = useState<number>(post?.save_count ?? 0)
-  const [saveId, setSaveId] = useState<string | null>(null)
-  const [isSaveLoading, setIsSaveLoading] = useState<boolean>(false)
-  const [userReposted, setUserReposted] = useState<boolean>(Boolean(post?.is_reposted))
-  const [repostCount, setRepostCount] = useState<number>(post?.repost_count ?? 0)
-  const [repostId, setRepostId] = useState<string | null>(null)
-  const [isRepostLoading, setIsRepostLoading] = useState<boolean>(false)
-  const [commentsCount, setCommentsCount] = useState<number>(post?.comment_count ?? 0)
-  const [sharesCount, setSharesCount] = useState<number>(post?.share_count ?? 0)
-  // 'known' stands in for a follow row whose id was never needed -- get_post
-  // says whether we follow them, and the id is only fetched to unfollow.
-  const [followId, setFollowId] = useState<string | null>(post?.is_following ? 'known' : null)
-  const [isFollowLoading, setIsFollowLoading] = useState<boolean>(false)
+  const [state, setState] = useState<EngagementState>(() => readEngagement(post))
+  const [pending, setPending] = useState<Record<Action, boolean>>(NOTHING_PENDING)
 
+  // Handlers read these instead of closing over a render, so two taps in the
+  // same frame see each other and a late response never lands on another post.
+  const stateRef = useRef<EngagementState>(state)
+  const pendingRef = useRef<Record<Action, boolean>>(NOTHING_PENDING)
+  const postIdRef = useRef<string>(postId)
+  postIdRef.current = postId
+
+  const {
+    is_liked, is_saved, is_reposted, is_following,
+    like_count, comment_count, save_count, repost_count, share_count,
+  } = post ?? EMPTY_ENGAGEMENT
+
+  // Follows the row when it is replaced: a refresh, or a patch from the store.
   useEffect(() => {
-    setUserLiked(Boolean(post?.is_liked))
-    setLikesCount(post?.like_count ?? 0)
-    setUserSaved(Boolean(post?.is_saved))
-    setSavesCount(post?.save_count ?? 0)
-    setUserReposted(Boolean(post?.is_reposted))
-    setRepostCount(post?.repost_count ?? 0)
-    setCommentsCount(post?.comment_count ?? 0)
-    setSharesCount(post?.share_count ?? 0)
-    setFollowId(post?.is_following ? 'known' : null)
-    setSaveId(null)
-    setRepostId(null)
+    const next = {
+      is_liked, is_saved, is_reposted, is_following,
+      like_count, comment_count, save_count, repost_count, share_count,
+    }
+    stateRef.current = next
+    setState(next)
   }, [
-    post?.id,
-    post?.is_liked,
-    post?.like_count,
-    post?.is_saved,
-    post?.save_count,
-    post?.is_reposted,
-    post?.repost_count,
-    post?.comment_count,
-    post?.share_count,
-    post?.is_following,
+    postId,
+    is_liked, is_saved, is_reposted, is_following,
+    like_count, comment_count, save_count, repost_count, share_count,
   ])
+
+  const apply = useCallback(
+    (patch: Partial<EngagementState>) => {
+      if (postIdRef.current === postId) {
+        stateRef.current = { ...stateRef.current, ...patch }
+        setState(stateRef.current)
+      }
+      onChange?.(patch)
+    },
+    [onChange, postId]
+  )
+
+  const setActionPending = useCallback((action: Action, isPending: boolean) => {
+    pendingRef.current = { ...pendingRef.current, [action]: isPending }
+    setPending(pendingRef.current)
+  }, [])
 
   const requireUser = useCallback(() => {
     if (userId) return userId
@@ -73,130 +98,68 @@ const usePostEngagement = (post: PostWithProfile | null) => {
     return null
   }, [setIsLoginOpen, userId])
 
-  const toggleLike = useCallback(async () => {
-    const viewerId = requireUser()
-    if (!viewerId || !postId || isLikeLoading) return
+  const toggle = useCallback(
+    async (kind: EngagementKind) => {
+      const viewerId = requireUser()
+      if (!viewerId || !postId || pendingRef.current[kind]) return
 
-    const wasLiked = userLiked
-    setIsLikeLoading(true)
-    setUserLiked(!wasLiked)
-    setLikesCount((count) => Math.max(0, count + (wasLiked ? -1 : 1)))
+      const before = stateRef.current
+      const isOn = !isEngaged(before, kind)
 
-    try {
-      if (wasLiked) {
-        const { supabase } = await import('@/libs/supabase')
-        await supabase.from('likes').delete().eq('user_id', viewerId).eq('post_id', postId)
-      } else {
-        await useCreateLike(viewerId, postId)
+      setActionPending(kind, true)
+      apply(toggleEngagement(before, kind))
+
+      try {
+        await setInteraction(kind, viewerId, postId, isOn)
+      } catch (error) {
+        console.error(error)
+        apply(restoreEngagement(before, kind))
+        showToast(isOn ? FAILURE[kind].on : FAILURE[kind].off, 'error')
+      } finally {
+        setActionPending(kind, false)
       }
-    } catch (error) {
-      console.error(error)
-      setUserLiked(wasLiked)
-      setLikesCount((count) => Math.max(0, count + (wasLiked ? 1 : -1)))
-      showToast(wasLiked ? 'Could not remove your like' : 'Could not like this video', 'error')
-    } finally {
-      setIsLikeLoading(false)
-    }
-  }, [isLikeLoading, postId, requireUser, userLiked])
+    },
+    [apply, postId, requireUser, setActionPending]
+  )
 
-  const toggleSave = useCallback(async () => {
-    const viewerId = requireUser()
-    if (!viewerId || !postId || isSaveLoading) return
-
-    const wasSaved = userSaved
-    setIsSaveLoading(true)
-    setUserSaved(!wasSaved)
-    setSavesCount((count) => Math.max(0, count + (wasSaved ? -1 : 1)))
-
-    try {
-      if (wasSaved) {
-        if (saveId) {
-          await deleteInteraction('save', saveId)
-        } else {
-          const { supabase } = await import('@/libs/supabase')
-          await supabase.from('saves').delete().eq('user_id', viewerId).eq('post_id', postId)
-        }
-        setSaveId(null)
-      } else {
-        setSaveId(await createInteraction('save', viewerId, postId))
-      }
-    } catch (error) {
-      console.error(error)
-      setUserSaved(wasSaved)
-      setSavesCount((count) => Math.max(0, count + (wasSaved ? 1 : -1)))
-      showToast(wasSaved ? 'Could not remove from saved' : 'Could not save video', 'error')
-    } finally {
-      setIsSaveLoading(false)
-    }
-  }, [isSaveLoading, postId, requireUser, saveId, userSaved])
-
-  const toggleRepost = useCallback(async () => {
-    const viewerId = requireUser()
-    if (!viewerId || !postId || isRepostLoading) return
-
-    const wasReposted = userReposted
-    setIsRepostLoading(true)
-    setUserReposted(!wasReposted)
-    setRepostCount((count) => Math.max(0, count + (wasReposted ? -1 : 1)))
-
-    try {
-      if (wasReposted) {
-        if (repostId) {
-          await deleteInteraction('repost', repostId)
-        } else {
-          const { supabase } = await import('@/libs/supabase')
-          await supabase.from('reposts').delete().eq('user_id', viewerId).eq('post_id', postId)
-        }
-        setRepostId(null)
-      } else {
-        setRepostId(await createInteraction('repost', viewerId, postId))
-      }
-    } catch (error) {
-      console.error(error)
-      setUserReposted(wasReposted)
-      setRepostCount((count) => Math.max(0, count + (wasReposted ? 1 : -1)))
-      showToast(wasReposted ? 'Could not remove repost' : 'Could not repost video', 'error')
-    } finally {
-      setIsRepostLoading(false)
-    }
-  }, [isRepostLoading, postId, repostId, requireUser, userReposted])
+  const toggleLike = useCallback(() => toggle('like'), [toggle])
+  const toggleSave = useCallback(() => toggle('save'), [toggle])
+  const toggleRepost = useCallback(() => toggle('repost'), [toggle])
 
   const toggleFollow = useCallback(async () => {
     const viewerId = requireUser()
-    if (!viewerId || !authorId || viewerId === authorId || isFollowLoading) return
+    if (!viewerId || !authorId || viewerId === authorId || pendingRef.current.follow) return
 
-    setIsFollowLoading(true)
-    const previous = followId
+    const isOn = !stateRef.current.is_following
+
+    setActionPending('follow', true)
+    apply({ is_following: isOn })
 
     try {
-      if (previous) {
-        setFollowId(null)
-        const id = previous === 'known' ? await useIsFollowing(viewerId, authorId) : previous
-        if (id) await useDeleteFollow(id)
-      } else {
-        setFollowId('known')
-        setFollowId(await useCreateFollow(viewerId, authorId))
-      }
+      await setFollowing(viewerId, authorId, isOn)
     } catch (error) {
       console.error(error)
-      setFollowId(previous)
-      showToast(previous ? 'Could not unfollow' : 'Could not follow', 'error')
+      apply({ is_following: !isOn })
+      showToast(isOn ? 'Could not follow' : 'Could not unfollow', 'error')
     } finally {
-      setIsFollowLoading(false)
+      setActionPending('follow', false)
     }
-  }, [authorId, followId, isFollowLoading, requireUser])
+  }, [apply, authorId, requireUser, setActionPending])
 
   /** Native share sheet where there is one, otherwise copy the link. */
   const share = useCallback(async () => {
     if (!postId || typeof window === 'undefined') return
 
     const url = `${window.location.origin}/post/${postId}/${authorId}`
+    const countShare = () => {
+      recordShare(postId)
+      apply({ share_count: stateRef.current.share_count + 1 })
+    }
 
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: `${post?.profile.name ?? 'Video'} on TikTok Clone`, text: post?.text, url })
-        recordShare(postId)
-        setSharesCount((count) => count + 1)
+        countShare()
       } catch {
         // Dismissing the native sheet is not an error.
       }
@@ -205,39 +168,44 @@ const usePostEngagement = (post: PostWithProfile | null) => {
 
     try {
       await navigator.clipboard.writeText(url)
-      recordShare(postId)
-      setSharesCount((count) => count + 1)
+      countShare()
       showToast('Link copied to clipboard')
     } catch {
       showToast('Could not copy link', 'error')
     }
-  }, [authorId, post?.profile.name, post?.text, postId])
+  }, [apply, authorId, post?.profile.name, post?.text, postId])
 
   /** CommentThread reports each add/delete; deleting a parent takes its replies. */
-  const applyCommentDelta = useCallback((delta: number) => {
-    setCommentsCount((count) => Math.max(0, count + delta))
-  }, [])
+  const applyCommentDelta = useCallback(
+    (delta: number) => {
+      apply({ comment_count: Math.max(0, stateRef.current.comment_count + delta) })
+    },
+    [apply]
+  )
+
+  const isOwnPost = Boolean(userId) && userId === authorId
 
   return {
-    isOwnPost: Boolean(userId) && userId === authorId,
-    userLiked,
-    likesCount,
-    isLikeLoading,
+    isOwnPost,
+    userLiked: state.is_liked,
+    likesCount: state.like_count,
+    isLikeLoading: pending.like,
     toggleLike,
-    userSaved,
-    savesCount,
-    isSaveLoading,
+    userSaved: state.is_saved,
+    savesCount: state.save_count,
+    isSaveLoading: pending.save,
     toggleSave,
-    userReposted,
-    repostCount,
-    isRepostLoading,
+    userReposted: state.is_reposted,
+    repostCount: state.repost_count,
+    isRepostLoading: pending.repost,
     toggleRepost,
-    isFollowing: Boolean(followId),
-    isFollowLoading,
+    // A logged-out viewer follows nobody, whatever the row they last loaded says.
+    isFollowing: Boolean(userId) && !isOwnPost && state.is_following,
+    isFollowLoading: pending.follow,
     toggleFollow,
-    commentsCount,
+    commentsCount: state.comment_count,
     applyCommentDelta,
-    sharesCount,
+    sharesCount: state.share_count,
     share,
   }
 }

@@ -105,7 +105,7 @@ const VideoOptionsMenu = ({
   const [isBlocking, setIsBlocking] = useState<boolean>(false)
   const [isMuting, setIsMuting] = useState<boolean>(false)
   const { user } = useUser() || {}
-  const { setIsLoginOpen } = useGeneralStore()
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
   const isVideoPost = mediaKind !== 'image'
 
