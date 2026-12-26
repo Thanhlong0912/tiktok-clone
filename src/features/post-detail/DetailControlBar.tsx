@@ -165,18 +165,23 @@ const DetailControlBar = ({
               >
                 <IoChevronBack size={22} />
               </button>
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center">
                 {Array.from({ length: slideCount }, (_, index) => (
                   <button
                     key={index}
                     type="button"
                     onClick={() => onSelectSlide(index)}
                     aria-label={`Show image ${index + 1}`}
-                    aria-current={index === slideIndex}
-                    className={`h-2 w-2 rounded-full transition-colors ${
-                      index === slideIndex ? 'bg-white' : 'bg-white/40 hover:bg-white/70'
-                    }`}
-                  />
+                    aria-current={index === slideIndex ? 'true' : undefined}
+                    // The dot is small; what can be pressed is not.
+                    className="group flex h-6 w-6 min-w-0 items-center justify-center rounded-full"
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full transition-colors ${
+                        index === slideIndex ? 'bg-white' : 'bg-white/40 group-hover:bg-white/70'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
               <button

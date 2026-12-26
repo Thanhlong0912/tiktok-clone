@@ -40,7 +40,7 @@ export default function OptionalFileField({
             <Icon className="min-w-[18px] text-tiktok" size="18" />
             <span className="truncate text-[13px] text-ink">{file.name}</span>
           </div>
-          <button onClick={onRemove} className="ml-2 text-[13px] font-semibold text-tiktok">
+          <button onClick={onRemove} className="ml-2 text-[13px] font-semibold text-accent-ink">
             Remove
           </button>
         </div>

@@ -4,7 +4,12 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { MdBlock, MdVolumeOff } from 'react-icons/md'
 import { IoArrowBack } from 'react-icons/io5'
+import AsyncContent from '@/ui/AsyncContent'
+import Avatar from '@/ui/Avatar'
+import Button from '@/ui/Button'
 import ClientOnly from '@/ui/ClientOnly'
+import { SkeletonRows } from '@/ui/Skeleton'
+import StateMessage from '@/ui/StateMessage'
 import MobileBottomNav from '@/features/navigation/MobileBottomNav'
 import MainLayout from '@/features/navigation/MainLayout'
 import { useUser } from '@/state/session'
@@ -167,32 +172,31 @@ const PrivacySettingsPage = () => {
             {copy.empty}
           </p>
         ) : (
-          <div className="mt-3 divide-y divide-line border-t border-line">
+          <ul className="mt-3 divide-y divide-line border-t border-line">
             {accounts.map((account) => (
-              <div key={account.user_id} className="flex items-center gap-3 py-3">
-                <Link href={`/profile/${account.user_id}`} className="shrink-0">
-                  <img
-                    className="h-11 w-11 rounded-full object-cover"
-                    src={createBucketUrl(account.image)}
-                    alt={`${account.name} avatar`}
-                  />
+              <li key={account.user_id} className="flex items-center gap-3 py-3">
+                <Link href={`/profile/${account.user_id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar src={createBucketUrl(account.image)} className="h-11 w-11" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold text-ink">{account.name}</span>
+                    {account.bio ? (
+                      <span className="block truncate text-[13px] text-ink-soft">{account.bio}</span>
+                    ) : null}
+                  </span>
                 </Link>
-                <Link href={`/profile/${account.user_id}`} className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold text-ink">{account.name}</p>
-                  {account.bio ? (
-                    <p className="truncate text-[13px] text-ink-soft">{account.bio}</p>
-                  ) : null}
-                </Link>
-                <button
+                <Button
+                  size="sm"
+                  shape="rounded"
+                  variant="outline"
                   onClick={() => remove(kind, account)}
-                  disabled={pendingId === account.user_id}
-                  className="shrink-0 rounded-md border border-line px-4 py-1.5 text-[14px] font-semibold text-ink hover:bg-surface-subtle disabled:opacity-60"
+                  aria-label={`${copy.action} ${account.name}`}
+                  className="shrink-0"
                 >
-                  {pendingId === account.user_id ? '...' : copy.action}
-                </button>
-              </div>
+                  {copy.action}
+                </Button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
     )
@@ -213,50 +217,31 @@ const PrivacySettingsPage = () => {
         </div>
 
         <ClientOnly>
-          {isCheckingUser || isLoading ? (
-            <div className="mt-8 space-y-4">
-              {[...Array(4)].map((_, index) => (
-                <div key={index} className="flex items-center gap-3">
-                  <div className="tt-shimmer h-11 w-11 rounded-full" />
-                  <div className="flex-1">
-                    <div className="tt-shimmer h-3.5 w-1/3 rounded" />
-                    <div className="tt-shimmer mt-2 h-3 w-1/2 rounded" />
-                  </div>
-                  <div className="tt-shimmer h-8 w-20 rounded-md" />
-                </div>
-              ))}
-            </div>
-          ) : !user?.id ? (
-            <div className="mt-16 flex flex-col items-center text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-subtle text-ink-soft">
-                <MdBlock size={30} />
-              </div>
-              <p className="mt-4 text-lg font-semibold text-ink">Log in to manage privacy</p>
-              <p className="mt-1 max-w-xs text-sm text-ink-soft">
-                Accounts you block or mute will be listed here.
-              </p>
-              <button
-                onClick={() => setIsLoginOpen(true)}
-                className="mt-5 rounded-md bg-tiktok px-8 py-2.5 text-[15px] font-semibold text-white hover:bg-tiktok-hover"
-              >
-                Log in
-              </button>
-            </div>
-          ) : hasError ? (
-            <div className="mt-16 flex flex-col items-center text-center">
-              <p className="text-lg font-semibold text-ink">Couldn&apos;t load your settings.</p>
-              <button
-                onClick={() => setReloadKey((key) => key + 1)}
-                className="mt-4 rounded-full bg-tiktok px-6 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-              >
-                Retry
-              </button>
-            </div>
+          {!isCheckingUser && !user?.id ? (
+            <StateMessage
+              icon={MdBlock}
+              title="Log in to manage privacy"
+              detail="Accounts you block or mute will be listed here."
+              action={
+                <Button shape="rounded" onClick={() => setIsLoginOpen(true)}>
+                  Log in
+                </Button>
+              }
+            />
           ) : (
-            <>
+            <AsyncContent
+              isLoading={Boolean(isCheckingUser) || isLoading}
+              loadingLabel="Loading your settings"
+              skeleton={<SkeletonRows count={4} hasAction className="mt-8" />}
+              error={
+                hasError
+                  ? { title: "Couldn't load your settings.", onRetry: () => setReloadKey((key) => key + 1) }
+                  : null
+              }
+            >
               {section('blocked', blocked)}
               {section('muted', muted)}
-            </>
+            </AsyncContent>
           )}
         </ClientOnly>
       </div>

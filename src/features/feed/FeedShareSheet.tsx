@@ -5,6 +5,7 @@ import { IoClose } from 'react-icons/io5'
 import type { PostWithProfile } from '@/domain/post'
 import { recordShare } from '@/data/viewerSignals'
 import { showToast } from '@/browser/toast'
+import ModalShell from '@/ui/ModalShell'
 
 type FeedShareSheetProps = {
   post: PostWithProfile
@@ -55,47 +56,45 @@ const FeedShareSheet = ({ post, authorHandle, onClose }: FeedShareSheetProps) =>
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 md:items-center">
-      <button onClick={onClose} aria-label="Close share sheet" className="absolute inset-0" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Share to"
-        className="tt-sheet-up relative w-full rounded-t-2xl bg-white px-4 pt-4 text-[#161823] shadow-[0_12px_48px_rgba(0,0,0,0.4)] md:w-[400px] md:rounded-2xl md:pb-4"
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm font-semibold">Share to</p>
-          <button onClick={onClose} className="rounded-full bg-[#f1f1f2] p-1" aria-label="Close">
-            <IoClose size={22} />
-          </button>
-        </div>
-
-        <div className="space-y-2 pb-[calc(env(safe-area-inset-bottom)+12px)] md:pb-0">
-          {canNativeShare ? (
-            <button
-              onClick={sharePostNative}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-tiktok px-4 py-2.5 text-sm font-semibold text-white hover:bg-tiktok-hover"
-            >
-              <FiShare size={15} />
-              Share via...
-            </button>
-          ) : null}
-          <button
-            onClick={copyPostLink}
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-[#e3e3e4] px-4 py-2.5 text-sm font-semibold hover:bg-[#f1f1f2]"
-          >
-            <FaRegCopy size={14} />
-            Copy link
-          </button>
-          <button
-            onClick={onClose}
-            className="w-full rounded-full bg-[#f1f1f2] px-4 py-2.5 text-sm font-semibold"
-          >
-            Cancel
-          </button>
-        </div>
+    <ModalShell
+      isOpen
+      label="Share to"
+      placement="sheet"
+      onClose={onClose}
+      className="bg-white text-[#161823] md:w-[400px]"
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-sm font-semibold">Share to</p>
+        <button onClick={onClose} className="rounded-full bg-[#f1f1f2] p-1" aria-label="Close">
+          <IoClose size={22} />
+        </button>
       </div>
-    </div>
+
+      <div className="space-y-2">
+        {canNativeShare ? (
+          <button
+            onClick={sharePostNative}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
+          >
+            <FiShare size={15} />
+            Share via...
+          </button>
+        ) : null}
+        <button
+          onClick={copyPostLink}
+          className="flex w-full items-center justify-center gap-2 rounded-full border border-[#e3e3e4] px-4 py-2.5 text-sm font-semibold hover:bg-[#f1f1f2]"
+        >
+          <FaRegCopy size={14} />
+          Copy link
+        </button>
+        <button
+          onClick={onClose}
+          className="w-full rounded-full bg-[#f1f1f2] px-4 py-2.5 text-sm font-semibold"
+        >
+          Cancel
+        </button>
+      </div>
+    </ModalShell>
   )
 }
 

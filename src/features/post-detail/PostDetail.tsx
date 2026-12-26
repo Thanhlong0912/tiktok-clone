@@ -239,6 +239,7 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
       commentsCount={engagement.commentsCount}
       autoFocusInput={shouldOpenCommentsMode}
       onCountChange={engagement.applyCommentDelta}
+      isModal={isDesktopViewport === false}
       onClose={() => setIsCommentsOpen(false)}
     />
   ) : null

@@ -23,13 +23,15 @@ export default function RecentSearches({ terms, onSelect, onRemove, onClear }: R
         {terms.map((term) => (
           <span
             key={term}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-subtle px-3.5 py-1.5 text-[13px] font-semibold text-ink"
+            className="flex items-center gap-0.5 whitespace-nowrap rounded-full bg-surface-subtle py-1 pl-3.5 pr-1.5 text-[13px] font-semibold text-ink"
           >
-            <button onClick={() => onSelect(term)}>{term}</button>
+            <button onClick={() => onSelect(term)} className="tt-focus-inset max-w-[240px] truncate py-0.5">
+              {term}
+            </button>
             <button
               onClick={() => onRemove(term)}
               aria-label={`Remove ${term} from recent searches`}
-              className="text-ink-soft hover:text-ink"
+              className="tt-focus-inset rounded-full p-1.5 text-ink-soft hover:text-ink"
             >
               <IoClose size={14} />
             </button>

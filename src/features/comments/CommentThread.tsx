@@ -1,11 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BiLoaderCircle } from 'react-icons/bi'
 import { BsChatDots } from 'react-icons/bs'
 import { IoClose } from 'react-icons/io5'
 import SingleComment from './SingleComment'
+import AsyncContent from '@/ui/AsyncContent'
+import Button from '@/ui/Button'
 import ClientOnly from '@/ui/ClientOnly'
+import LoadMore from '@/ui/LoadMore'
+import { SkeletonRows } from '@/ui/Skeleton'
+import StateMessage from '@/ui/StateMessage'
 import { useUser } from '@/state/session'
 import useIsCurrent from '@/ui/useIsCurrent'
 import { useGeneralStore } from '@/state/ui'
@@ -85,6 +89,7 @@ const CommentThread = ({
   const [hasMore, setHasMore] = useState<boolean>(true)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isPaging, setIsPaging] = useState<boolean>(false)
+  const [pagingError, setPagingError] = useState<boolean>(false)
   const [hasError, setHasError] = useState<boolean>(false)
   const [reloadKey, setReloadKey] = useState<number>(0)
 
@@ -114,6 +119,7 @@ const CommentThread = ({
     setOpenThreads({})
     setReplyTarget(null)
     setHasError(false)
+    setPagingError(false)
     setIsLoading(true)
 
     fetchPostComments(postId, null, COMMENT_PAGE_SIZE)
@@ -143,6 +149,7 @@ const CommentThread = ({
     if (isPaging || !hasMore || !cursor) return
 
     setIsPaging(true)
+    setPagingError(false)
     try {
       const page = await fetchPostComments(postId, cursor, COMMENT_PAGE_SIZE)
       if (!isCurrentPost(postId)) return
@@ -151,7 +158,7 @@ const CommentThread = ({
       setHasMore(page.length >= COMMENT_PAGE_SIZE)
     } catch (error) {
       console.error(error)
-      showToast('Could not load more comments', 'error')
+      if (isCurrentPost(postId)) setPagingError(true)
     } finally {
       setIsPaging(false)
     }
@@ -315,7 +322,8 @@ const CommentThread = ({
 
   const startReply = useCallback((comment: CommentNode) => {
     setReplyTarget(comment)
-    setTimeout(() => inputRef.current?.focus(), 40)
+    // Inside the tap itself: iOS opens the keyboard only for a focus made there.
+    inputRef.current?.focus()
   }, [])
 
   const submit = useCallback(async () => {
@@ -365,35 +373,21 @@ const CommentThread = ({
 
   const list = (
     <>
-      {isLoading ? (
-        <div className="space-y-4 px-4 py-4 lg:px-6">
-          {[...Array(4)].map((_, index) => (
-            <div key={index} className="flex items-start gap-3">
-              <div className="tt-shimmer h-10 w-10 shrink-0 rounded-full" />
-              <div className="flex-1">
-                <div className="tt-shimmer h-3 w-24 rounded" />
-                <div className="tt-shimmer mt-2 h-3 w-3/4 rounded" />
-                <div className="tt-shimmer mt-2 h-3 w-1/3 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : hasError ? (
-        <div className="px-4 py-10 text-center">
-          <p className="text-[15px] font-semibold text-ink">Couldn&apos;t load comments.</p>
-          <button
-            onClick={() => setReloadKey((key) => key + 1)}
-            className="mt-3 rounded-full bg-surface-subtle px-5 py-2 text-[13px] font-semibold text-ink"
-          >
-            Try again
-          </button>
-        </div>
-      ) : comments.length < 1 ? (
-        <div className="px-4 py-12 text-center">
-          <p className="text-[15px] font-semibold text-ink">No comments yet</p>
-          <p className="mt-1 text-[13px] text-ink-soft">Be the first to say something.</p>
-        </div>
-      ) : (
+      <AsyncContent
+        size="compact"
+        isLoading={isLoading}
+        loadingLabel="Loading comments"
+        skeleton={<SkeletonRows count={4} className="px-4 py-4 lg:px-6" />}
+        error={
+          hasError
+            ? { title: "Couldn't load comments.", onRetry: () => setReloadKey((key) => key + 1) }
+            : null
+        }
+        isEmpty={comments.length < 1}
+        empty={
+          <StateMessage size="compact" title="No comments yet" detail="Be the first to say something." />
+        }
+      >
         <div>
           {comments.map((comment) => {
             const thread = replies[comment.id] ?? EMPTY_REPLIES
@@ -442,19 +436,16 @@ const CommentThread = ({
             )
           })}
 
-          {hasMore ? (
-            <div className="px-4 py-4 text-center lg:px-6">
-              <button
-                onClick={loadMore}
-                disabled={isPaging}
-                className="rounded-full bg-surface-subtle px-6 py-2 text-[13px] font-semibold text-ink disabled:opacity-60"
-              >
-                {isPaging ? 'Loading...' : 'Load more comments'}
-              </button>
-            </div>
-          ) : null}
+          <LoadMore
+            key={postId}
+            label="Load more comments"
+            hasMore={hasMore}
+            isLoading={isPaging}
+            hasError={pagingError}
+            onLoadMore={loadMore}
+          />
         </div>
-      )}
+      </AsyncContent>
     </>
   )
 
@@ -497,13 +488,10 @@ const CommentThread = ({
         ) : null}
 
         {!viewerId ? (
-          <button
-            onClick={() => setIsLoginOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-tiktok py-3 text-[15px] font-semibold text-white hover:bg-tiktok-hover"
-          >
-            <BsChatDots size={18} />
+          <Button size="lg" onClick={() => setIsLoginOpen(true)} className="w-full">
+            <BsChatDots aria-hidden="true" size={18} />
             Log in to comment
-          </button>
+          </Button>
         ) : (
           <div className="flex items-center gap-3">
             <label className="sr-only" htmlFor={`comment-input-${postId}`}>
@@ -515,27 +503,30 @@ const CommentThread = ({
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
+                // Vietnamese and other input methods use Enter and Escape to
+                // finish or cancel the word being typed.
+                if (event.nativeEvent.isComposing) return
                 if (event.key === 'Enter') void submit()
-                if (event.key === 'Escape' && replyTarget) setReplyTarget(null)
+                if (event.key === 'Escape' && replyTarget) {
+                  // Leaves the reply, not the whole comments panel.
+                  event.preventDefault()
+                  setReplyTarget(null)
+                }
               }}
-              className="w-full rounded-full border border-transparent bg-surface-subtle px-4 py-2.5 text-[15px] text-ink outline-none placeholder:text-ink-soft focus:border-line"
+              className="w-full rounded-full border border-transparent bg-surface-subtle px-4 py-2.5 text-[15px] text-ink outline-none placeholder:text-ink-soft focus:border-ink"
               type="text"
               placeholder={replyTarget ? 'Add a reply...' : 'Add comment...'}
             />
 
-            {!isSubmitting ? (
-              <button
-                disabled={!draft.trim()}
-                onClick={() => void submit()}
-                className={`shrink-0 text-sm font-semibold ${
-                  draft.trim() ? 'text-tiktok' : 'text-ink-soft'
-                }`}
-              >
-                Post
-              </button>
-            ) : (
-              <BiLoaderCircle className="shrink-0 animate-spin text-tiktok" size={20} />
-            )}
+            <Button
+              size="sm"
+              isLoading={isSubmitting}
+              disabled={!draft.trim()}
+              onClick={() => void submit()}
+              className="shrink-0"
+            >
+              Post
+            </Button>
           </div>
         )}
       </div>

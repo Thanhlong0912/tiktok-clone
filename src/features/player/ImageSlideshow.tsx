@@ -26,6 +26,8 @@ type ImageSlideshowProps = {
   slideDurationMs?: number
   showControls?: boolean
   showDots?: boolean
+  /** Where the controls sit vertically. */
+  controlsClassName?: string
   /** For grids: images load when scrolled near, music when it is first played. */
   lazy?: boolean
   onCycleComplete?: () => void
@@ -52,6 +54,7 @@ const ImageSlideshow = ({
   slideDurationMs = IMAGE_SLIDE_DURATION_MS,
   showControls = true,
   showDots = true,
+  controlsClassName = 'bottom-6',
   lazy = false,
   onCycleComplete,
   activeIndex: requestedIndex,
@@ -183,7 +186,7 @@ const ImageSlideshow = ({
         // Before src: React sets attributes in order, and src starts the load.
         loading={lazy ? 'lazy' : undefined}
         src={slides[activeIndex]}
-        alt={`${altPrefix} ${activeIndex + 1}`}
+        alt={altPrefix ? `${altPrefix} ${activeIndex + 1}` : ''}
         className={`h-full w-full object-contain ${imageClassName}`}
       />
 
@@ -192,8 +195,8 @@ const ImageSlideshow = ({
       ) : null}
 
       {canNavigate && showControls ? (
-        <div className="absolute inset-x-0 bottom-6 z-20 flex justify-center px-5">
-          <div className="flex min-h-[44px] max-w-[82%] items-center gap-4 rounded-sm bg-black/35 px-5 text-white backdrop-blur-sm">
+        <div className={`absolute inset-x-0 z-20 flex justify-center px-5 ${controlsClassName}`}>
+          <div className="flex min-h-[44px] max-w-full items-center gap-1 rounded-sm bg-black/35 px-1 text-white sm:max-w-[82%] sm:gap-4 sm:px-5 backdrop-blur-sm">
             <button
               type="button"
               onClick={(event) => {
@@ -201,14 +204,14 @@ const ImageSlideshow = ({
                 event.stopPropagation()
                 goToPrevious()
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/90 hover:bg-white/15 hover:text-white"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/15 hover:text-white"
               aria-label="Previous image"
             >
-              <IoChevronBack size={26} />
+              <IoChevronBack aria-hidden="true" size={26} />
             </button>
 
             {showDots ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center">
                 {slides.map((_, index) => (
                   <button
                     key={index}
@@ -218,11 +221,17 @@ const ImageSlideshow = ({
                       event.stopPropagation()
                       setActiveIndex(index)
                     }}
-                    className={`h-2.5 w-2.5 rounded-full transition ${
-                      index === activeIndex ? 'bg-white' : 'bg-white/45 hover:bg-white/70'
-                    }`}
+                    // The dot is small; what can be pressed is not.
+                    className="group flex h-6 w-6 min-w-0 items-center justify-center rounded-full"
                     aria-label={`Show image ${index + 1}`}
-                  />
+                    aria-current={index === activeIndex ? 'true' : undefined}
+                  >
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full transition ${
+                        index === activeIndex ? 'bg-white' : 'bg-white/45 group-hover:bg-white/70'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             ) : null}
@@ -234,10 +243,10 @@ const ImageSlideshow = ({
                 event.stopPropagation()
                 goToNext()
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/90 hover:bg-white/15 hover:text-white"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/90 hover:bg-white/15 hover:text-white"
               aria-label="Next image"
             >
-              <IoChevronForward size={26} />
+              <IoChevronForward aria-hidden="true" size={26} />
             </button>
           </div>
         </div>

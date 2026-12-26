@@ -5,6 +5,7 @@ import { createBucketUrl } from '@/data/storage/mediaUrl'
 import type { PostEngagement } from '@/features/post/usePostEngagement'
 import type { PostWithProfile } from '@/domain/post'
 import { formatCount } from '@/domain/formatNumber'
+import Avatar from '@/ui/Avatar'
 
 type FeedActionRailProps = {
   post: PostWithProfile
@@ -34,19 +35,15 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
           aria-label={`Open ${post.profile.name}'s profile`}
           className="h-12 w-12 overflow-hidden rounded-full border-2 border-white md:border-0"
         >
-          <img
-            className="h-full w-full object-cover"
-            src={createBucketUrl(post.profile.image)}
-            alt=""
-          />
+          <Avatar src={createBucketUrl(post.profile.image)} className="h-full w-full" />
         </button>
         {!engagement.isOwnPost ? (
           <button
             onClick={engagement.toggleFollow}
             aria-label={engagement.isFollowing ? `Unfollow ${post.profile.name}` : `Follow ${post.profile.name}`}
             aria-pressed={engagement.isFollowing}
-            className={`absolute -bottom-2 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full text-[13px] leading-none text-white ${
-              engagement.isFollowing ? 'bg-white/40 md:bg-ink-soft' : 'bg-tiktok'
+            className={`absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full text-[13px] leading-none text-white ${
+              engagement.isFollowing ? 'bg-white/40 md:bg-ink-soft' : 'bg-accent'
             }`}
           >
             {engagement.isFollowing ? '✓' : '+'}
@@ -54,7 +51,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         ) : null}
       </div>
 
-      <button onClick={engagement.toggleLike} className={railButton} aria-pressed={engagement.userLiked} aria-label="Like">
+      <button onClick={engagement.toggleLike} className={railButton} aria-pressed={engagement.userLiked} aria-label={`Like, ${formatCount(engagement.likesCount)}`}>
         <span className={railIcon}>
           <AiFillHeart
             size={28}
@@ -67,7 +64,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         </span>
       </button>
 
-      <button onClick={onComment} className={railButton} aria-label="Comments">
+      <button onClick={onComment} className={railButton} aria-label={`Comments, ${formatCount(engagement.commentsCount)}`}>
         <span className={railIcon}>
           <FaCommentDots size={24} className="text-white md:text-ink" />
         </span>
@@ -76,7 +73,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         </span>
       </button>
 
-      <button onClick={engagement.toggleSave} className={railButton} aria-pressed={engagement.userSaved} aria-label="Save">
+      <button onClick={engagement.toggleSave} className={railButton} aria-pressed={engagement.userSaved} aria-label={`Save, ${formatCount(engagement.savesCount)}`}>
         <span className={railIcon}>
           {engagement.userSaved ? (
             <BsBookmarkFill size={22} color="#ffc60a" className="tt-pop" />
@@ -89,7 +86,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         </span>
       </button>
 
-      <button onClick={engagement.toggleRepost} className={railButton} aria-pressed={engagement.userReposted} aria-label="Repost">
+      <button onClick={engagement.toggleRepost} className={railButton} aria-pressed={engagement.userReposted} aria-label={`Repost, ${formatCount(engagement.repostCount)}`}>
         <span className={railIcon}>
           <AiOutlineRetweet
             size={24}
@@ -102,7 +99,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         </span>
       </button>
 
-      <button onClick={onShare} className={railButton} aria-label="Share">
+      <button onClick={onShare} className={railButton} aria-label={`Share, ${formatCount(post.share_count)}`}>
         <span className={railIcon}>
           <FaShare size={22} className="text-white md:text-ink" />
         </span>

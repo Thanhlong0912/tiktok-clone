@@ -25,6 +25,12 @@ const config: Config = {
           hover: '#ef2950',
           cyan: '#25f4ee',
         },
+        // Brand red that text can be read on (accent) or in (accent-ink)
+        accent: {
+          DEFAULT: 'var(--tt-accent)',
+          hover: 'var(--tt-accent-hover)',
+          ink: 'var(--tt-accent-ink)',
+        },
         // Semantic surface tokens (theme-aware via CSS variables)
         surface: {
           DEFAULT: 'var(--tt-bg)',
@@ -36,6 +42,16 @@ const config: Config = {
           DEFAULT: 'var(--tt-text)',
           soft: 'var(--tt-text-secondary)',
         },
+      },
+      // This Tailwind version skips these steps, and `bg-black/45` then generates
+      // no CSS at all: backdrops, the toast and inactive dots had no colour.
+      opacity: {
+        15: '0.15',
+        35: '0.35',
+        45: '0.45',
+        55: '0.55',
+        65: '0.65',
+        85: '0.85',
       },
       boxShadow: {
         rail: '0 4px 24px rgba(0, 0, 0, 0.12)',

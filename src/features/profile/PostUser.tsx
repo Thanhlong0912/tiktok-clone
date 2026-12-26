@@ -80,7 +80,7 @@ const PostUser = ({ post }: PostUserProps) => {
                   <AiOutlineLoading3Quarters className="animate-spin ml-1" size="80" color="#FFFFFF" />
               </div>
           ) : postIsImage ? (
-              <Link href={`/post/${post.id}/${post.user_id}?from=profile`} onClick={openPostDetail}>
+              <Link href={`/post/${post.id}/${post.user_id}?from=profile`} aria-label={`${post.text || 'Open post'}${postImageIds.length > 1 ? `, ${postImageIds.length} images` : ''}`} onClick={openPostDetail}>
                   <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-black">
                       <ImageSlideshow
                           imageIds={postImageIds}
@@ -92,17 +92,17 @@ const PostUser = ({ post }: PostUserProps) => {
                           lazy
                           className="h-full w-full rounded-md"
                           imageClassName="rounded-md"
-                          altPrefix="Profile post image"
+                          altPrefix=""
                       />
                       {postImageIds.length > 1 ? (
-                          <div className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-1 text-[11px] font-semibold text-white">
+                          <div aria-hidden="true" className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-1 text-[11px] font-semibold text-white">
                               {postImageIds.length}
                           </div>
                       ) : null}
                   </div>
               </Link>
           ) : (
-              <Link href={`/post/${post.id}/${post.user_id}?from=profile`} onClick={openPostDetail}>
+              <Link href={`/post/${post.id}/${post.user_id}?from=profile`} aria-label={post.text || 'Open post'} onClick={openPostDetail}>
                   <video
                       ref={videoRef}
                       id={`video${post.id}`}
@@ -124,8 +124,9 @@ const PostUser = ({ post }: PostUserProps) => {
               </p>
               {likeCount > 0 ? (
                   <div className="flex items-center gap-1 text-ink-soft font-semibold text-xs">
-                      <AiFillHeart size="14"/>
+                      <AiFillHeart aria-hidden="true" size="14"/>
                       {formatCount(likeCount)}
+                      <span className="sr-only">{likeCount === 1 ? 'like' : 'likes'}</span>
                   </div>
               ) : null}
           </div>

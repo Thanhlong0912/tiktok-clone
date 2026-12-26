@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
-import TextInput from '@/ui/TextInput';
-import { BiLoaderCircle } from 'react-icons/bi';
+import { useState, type FormEvent } from 'react'
+import Button from '@/ui/Button'
+import TextField, { focusField } from '@/ui/TextField'
 import { useUser } from '@/state/session';
 import { useGeneralStore } from '@/state/ui';
 import { isValidEmail } from '@/domain/email'
@@ -16,34 +16,27 @@ const Login = () => {
   const [password, setPassword] = useState<string | ''>('');
   const [error, setError] = useState<FieldError | null>(null)
 
-  const showError = (type: string) => {
-    if (error && Object.entries(error).length > 0 && error?.type == type) {
-        return error.message
+  const errorFor = (type: string) => (error?.type === type ? error.message : '')
+
+  const findError = (): FieldError | null => {
+    if (!email) return { type: 'email', message: 'An Email is required' }
+    if (!isValidEmail(email)) {
+      return { type: 'email', message: 'Log in with your email address, not your username' }
     }
-    return ''
+    if (!password) return { type: 'password', message: 'A Password is required' }
+    return null
   }
 
-  const validate = () => {
-    setError(null)
-    let isError = false
+  const login = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (loading || !contextUser) return
 
-    if (!email) {
-        setError({ type: 'email', message: 'An Email is required'})
-        isError = true
-    } else if (!isValidEmail(email)) {
-        setError({ type: 'email', message: 'Log in with your email address, not your username'})
-        isError = true
-    } else if (!password) {
-        setError({ type: 'password', message: 'A Password is required'})
-        isError = true
+    const found = findError()
+    setError(found)
+    if (found) {
+      focusField(event.currentTarget, found.type)
+      return
     }
-    return isError
-  }
-
-  const login = async () => {
-    let isError = validate()
-    if (isError) return
-    if (!contextUser) return
 
     try {
         setLoading(true)
@@ -66,50 +59,42 @@ const Login = () => {
   }
 
   return (
-    <>
-       <div>
-        <h1 className="text-center text-[28px] mb-4 font-bold text-ink">Log in</h1>
+    <form onSubmit={login} noValidate className="px-6">
+      <h1 className="mb-4 text-center text-[28px] font-bold text-ink">Log in</h1>
 
-        <div className="px-6 pb-2">
-            <TextInput
-                string={email}
-                placeholder="Email address"
-                onUpdate={setEmail}
-                inputType="email"
-                error={showError('email')}
-            />
-        </div>
+      <div className="space-y-4">
+        <TextField
+          label="Email address"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          data-autofocus=""
+          value={email}
+          onChange={setEmail}
+          error={errorFor('email')}
+        />
+        <TextField
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+          error={errorFor('password')}
+        />
+      </div>
 
-        <div className="px-6 pb-2">
-            <TextInput
-                string={password}
-                placeholder="Password"
-                onUpdate={setPassword}
-                inputType="password"
-                error={showError('password')}
-            />
-        </div>
+      {errorFor('form') ? (
+        <p role="alert" className="pt-4 text-[14px] font-semibold text-accent-ink">
+          {errorFor('form')}
+        </p>
+      ) : null}
 
-        {showError('form') ? (
-            <div className="px-6 pt-2 text-[14px] font-semibold text-[#F02C56]">
-                {showError('form')}
-            </div>
-        ) : null}
-
-        <div className="px-6 pb-2 mt-6">
-            <button
-                disabled={loading}
-                onClick={() => login()}
-                className={`
-                    flex items-center justify-center w-full text-[17px] font-semibold text-white py-3 rounded-sm
-                    ${(!email || !password) ? 'bg-surface-subtle text-ink-soft' : 'bg-[#F02C56]'}
-                `}
-            >
-                {loading ? <BiLoaderCircle className="animate-spin" color="#ffffff" size={25} /> : 'Log in'}
-            </button>
-        </div>
-     </div>
-    </>
+      <Button type="submit" size="lg" shape="rounded" isLoading={loading} className="mt-6 w-full">
+        Log in
+      </Button>
+    </form>
   )
 }
 

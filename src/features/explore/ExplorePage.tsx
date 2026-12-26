@@ -1,12 +1,17 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import SearchParamReader from '@/ui/SearchParamReader'
 import { BiSearch } from 'react-icons/bi'
 import { BsHash } from 'react-icons/bs'
 import { IoClose } from 'react-icons/io5'
+import AsyncContent from '@/ui/AsyncContent'
 import ClientOnly from '@/ui/ClientOnly'
+import LoadMore from '@/ui/LoadMore'
+import { SkeletonTiles } from '@/ui/Skeleton'
+import StateMessage from '@/ui/StateMessage'
+import Tabs, { TabPanel } from '@/ui/Tabs'
 import MobileBottomNav from '@/features/navigation/MobileBottomNav'
 import MainLayout from '@/features/navigation/MainLayout'
 import { formatCount } from '@/domain/formatNumber'
@@ -16,7 +21,6 @@ import {
   getRecentSearches,
   removeRecentSearch,
 } from '@/browser/searchHistory'
-import type { PostWithProfile } from '@/domain/post'
 import ExploreThumb from './ExploreThumb'
 import RecentSearches from './RecentSearches'
 import SearchSuggestions from './SearchSuggestions'
@@ -25,12 +29,14 @@ import useExploreGrid from './useExploreGrid'
 
 type ResultTab = 'top' | 'users' | 'videos' | 'hashtags'
 
-const RESULT_TABS: Array<{ key: ResultTab; label: string }> = [
-  { key: 'top', label: 'Top' },
-  { key: 'users', label: 'Accounts' },
-  { key: 'videos', label: 'Videos' },
-  { key: 'hashtags', label: 'Hashtags' },
+const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
+  { id: 'top', label: 'Top' },
+  { id: 'users', label: 'Accounts' },
+  { id: 'videos', label: 'Videos' },
+  { id: 'hashtags', label: 'Hashtags' },
 ]
+
+const GRID = 'mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 
 /**
  * Discovery.
@@ -49,7 +55,7 @@ export default function ExplorePage() {
   const [recentSearches, setRecentSearches] = useState<string[]>([])
 
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const {
     cleanQuery,
     activeTag,
@@ -60,11 +66,12 @@ export default function ExplorePage() {
     gridPosts,
     hasMoreGrid,
     isLoading,
-    isSearchLoading,
     isPagingGrid,
+    pagingError,
     loadError,
+    searchError,
+    retrySearch,
     loadDiscover,
-    runSearch,
     startSearch,
     loadMoreGrid,
   } = useExploreGrid(query)
@@ -72,10 +79,6 @@ export default function ExplorePage() {
   useEffect(() => {
     loadDiscover()
     setRecentSearches(getRecentSearches())
-
-    return () => {
-      if (blurTimerRef.current) clearTimeout(blurTimerRef.current)
-    }
   }, [loadDiscover])
 
   const onQueryChange = (value: string) => {
@@ -95,8 +98,8 @@ export default function ExplorePage() {
     appliedQueryParamRef.current = incoming
     setQuery(incoming)
     setShowSuggestions(false)
-    runSearch(incoming)
-  }, [runSearch])
+    startSearch(incoming)
+  }, [startSearch])
 
   // Clearing the query used to leave the result tab where it was, so the next
   // search opened on "Hashtags" for no reason the viewer could see.
@@ -121,8 +124,17 @@ export default function ExplorePage() {
   const hasSuggestions =
     showSuggestions && isSearching && (results.hashtags.length > 0 || results.users.length > 0)
 
-  const openPost = (post: PostWithProfile) =>
-    router.push(`/post/${post.id}/${post.profile.user_id}?from=home`)
+  const isAccountsTab = isSearching && !activeTag && activeTab === 'users'
+  const isHashtagsTab = isSearching && !activeTag && activeTab === 'hashtags'
+  const showAccounts = !activeTag && (!isSearching || activeTab === 'top' || activeTab === 'users')
+
+  const shown = isAccountsTab
+    ? { count: results.users.length, noun: 'account' }
+    : isHashtagsTab
+      ? { count: results.hashtags.length, noun: 'hashtag' }
+      : { count: gridPosts.length, noun: 'video' }
+
+  const hasFailed = isSearching ? searchError : loadError
 
   return (
     <MainLayout>
@@ -134,23 +146,50 @@ export default function ExplorePage() {
 
       <div className="mx-auto w-full max-w-[1140px] px-3 pb-24 pt-[76px] md:pl-[80px] lg:pl-[240px]">
         {/* Search */}
-        <div className="relative mx-auto max-w-[520px]">
-          <div className="flex items-center gap-2 rounded-full bg-surface-subtle px-4 py-2.5">
-            <BiSearch size={20} className="text-ink-soft" />
+        {activeTag ? null : (
+          <h1 className="sr-only">{isSearching ? `Search results for ${cleanQuery}` : 'Explore'}</h1>
+        )}
+        <div
+          role="search"
+          aria-label="Explore"
+          className="relative mx-auto max-w-[520px]"
+          // Suggestions stay open while focus is anywhere in here, so they can
+          // be reached with Tab.
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setShowSuggestions(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setShowSuggestions(false)
+          }}
+        >
+          <div className="flex items-center gap-2 rounded-full bg-surface-subtle px-4 py-2.5 focus-within:ring-2 focus-within:ring-ink">
+            <BiSearch aria-hidden="true" size={20} className="shrink-0 text-ink-soft" />
             <input
+              ref={inputRef}
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') commitSearch(query) }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => {
-                blurTimerRef.current = setTimeout(() => setShowSuggestions(false), 150)
+              onKeyDown={(e) => {
+                // Enter that only confirms an input-method composition.
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) commitSearch(query)
               }}
+              onFocus={() => setShowSuggestions(true)}
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
               placeholder="Search creators, videos and #tags"
               aria-label="Search"
               className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-soft"
             />
             {query ? (
-              <button onClick={() => setQuery('')} aria-label="Clear search" className="text-ink-soft hover:text-ink">
+              <button
+                onClick={() => {
+                  onQueryChange('')
+                  inputRef.current?.focus()
+                }}
+                aria-label="Clear search"
+                className="-m-1 rounded-full p-1 text-ink-soft hover:text-ink"
+              >
                 <IoClose size={18} />
               </button>
             ) : null}
@@ -185,9 +224,10 @@ export default function ExplorePage() {
               <button
                 key={tag.tag}
                 onClick={() => applyTag(tag.tag)}
-                className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                aria-pressed={activeTag === tag.tag}
+                className={`tt-focus-inset whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
                   activeTag === tag.tag
-                    ? 'border-tiktok bg-tiktok/10 text-tiktok'
+                    ? 'border-accent-ink bg-surface-subtle text-accent-ink'
                     : 'border-line text-ink-soft hover:text-ink'
                 }`}
               >
@@ -199,111 +239,92 @@ export default function ExplorePage() {
 
         {/* Result tabs, only while searching */}
         {isSearching && !activeTag ? (
-          <div role="tablist" className="mt-4 flex gap-1 border-b border-line">
-            {RESULT_TABS.map((tab) => (
-              <button
-                key={tab.key}
-                role="tab"
-                aria-selected={activeTab === tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-4 py-2 text-[15px] font-semibold transition-colors ${
-                  activeTab === tab.key
-                    ? 'border-b-2 border-ink text-ink'
-                    : 'text-ink-soft hover:text-ink'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            id="search-results"
+            label="Search results"
+            items={RESULT_TABS}
+            value={activeTab}
+            onChange={setActiveTab}
+            className="mt-4"
+          />
         ) : null}
 
         {activeTag ? (
           <h1 className="mt-5 text-[22px] font-bold text-ink">#{activeTag}</h1>
         ) : null}
 
-        {/* Suggested creators, shown on the Top tab and the default state */}
-        {(!isSearching || activeTab === 'top' || activeTab === 'users') && !activeTag ? (
-          <SuggestedCreators
-            creators={isSearching ? [] : trendingCreators}
-            users={isSearching ? results.users : []}
-            onOpen={(id) => router.push(`/profile/${id}`)}
-          />
-        ) : null}
-
-        {/* Grid */}
-        <ClientOnly>
-          {isLoading || isSearchLoading ? (
-            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {[...Array(10)].map((_, i) => (
-                <div key={i}>
-                  <div className="tt-shimmer aspect-[9/13] w-full rounded-lg" />
-                  <div className="tt-shimmer mt-2 h-3 w-3/4 rounded" />
-                </div>
-              ))}
-            </div>
-          ) : loadError ? (
-            <div className="py-24 text-center text-ink-soft">
-              <p className="text-lg font-semibold text-ink">Couldn&apos;t load videos.</p>
-              <p className="mt-1 text-sm">Check your connection and try again.</p>
-              <button
-                onClick={loadDiscover}
-                className="mt-4 rounded-full bg-tiktok px-6 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-              >
-                Retry
-              </button>
-            </div>
-          ) : isSearching && activeTab === 'users' && !activeTag ? (
-            results.users.length < 1 ? (
-              <EmptyState title="No accounts found" detail={`Nothing matches "${cleanQuery}".`} />
-            ) : null
-          ) : isSearching && activeTab === 'hashtags' && !activeTag ? (
-            results.hashtags.length < 1 ? (
-              <EmptyState title="No hashtags found" detail={`Nothing matches "${cleanQuery}".`} />
-            ) : (
-              <div className="mt-5 space-y-1">
-                {results.hashtags.map((tag) => (
-                  <button
-                    key={tag.tag}
-                    onClick={() => applyTag(tag.tag)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-surface-subtle"
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-ink-soft">
-                      <BsHash size={20} />
-                    </span>
-                    <span className="flex-1 text-[15px] font-semibold text-ink">#{tag.tag}</span>
-                    <span className="text-[13px] text-ink-soft">{formatCount(tag.post_count)} posts</span>
-                  </button>
-                ))}
-              </div>
-            )
-          ) : gridPosts.length < 1 ? (
-            <EmptyState
-              title={isSearching ? 'No videos found' : 'Nothing to explore yet'}
-              detail={isSearching ? `Nothing matches "${cleanQuery}".` : 'New videos will show up here.'}
+        <ResultsRegion isTabbed={isSearching && !activeTag} tab={activeTab}>
+          {showAccounts && !hasFailed ? (
+            <SuggestedCreators
+              creators={isSearching ? [] : trendingCreators}
+              users={isSearching ? results.users : []}
             />
-          ) : (
-            <>
-              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {gridPosts.map((post) => (
-                  <ExploreThumb key={post.id} post={post} onClick={() => openPost(post)} />
-                ))}
-              </div>
+          ) : null}
 
-              {hasMoreGrid ? (
-                <div className="mt-6 text-center">
-                  <button
-                    onClick={loadMoreGrid}
-                    disabled={isPagingGrid}
-                    className="rounded-full bg-surface-subtle px-6 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-line disabled:opacity-60"
-                  >
-                    {isPagingGrid ? 'Loading...' : 'Load more'}
-                  </button>
-                </div>
-              ) : null}
-            </>
-          )}
-        </ClientOnly>
+          <ClientOnly>
+            <AsyncContent
+              isLoading={isLoading}
+              loadingLabel={isSearching ? 'Searching' : 'Loading videos'}
+              skeleton={<SkeletonTiles gridClassName={GRID} tileClassName="aspect-[9/13] rounded-lg" />}
+              error={
+                hasFailed
+                  ? {
+                      title: isSearching ? "Couldn't search." : "Couldn't load videos.",
+                      onRetry: isSearching ? retrySearch : loadDiscover,
+                    }
+                  : null
+              }
+              isEmpty={shown.count < 1}
+              empty={
+                <StateMessage
+                  title={isSearching ? `No ${shown.noun}s found` : 'Nothing to explore yet'}
+                  detail={isSearching ? `Nothing matches “${cleanQuery}”.` : 'New videos will show up here.'}
+                />
+              }
+              loadedLabel={
+                isSearching ? `${shown.count} ${shown.noun}${shown.count === 1 ? '' : 's'} shown` : ''
+              }
+            >
+              {isAccountsTab ? null : isHashtagsTab ? (
+                <ul className="mt-5 space-y-1">
+                  {results.hashtags.map((tag) => (
+                    <li key={tag.tag}>
+                      <button
+                        onClick={() => applyTag(tag.tag)}
+                        className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-surface-subtle"
+                      >
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-ink-soft">
+                          <BsHash aria-hidden="true" size={20} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">#{tag.tag}</span>
+                        <span className="text-[13px] text-ink-soft">{formatCount(tag.post_count)} posts</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <>
+                  <ul className={GRID}>
+                    {gridPosts.map((post) => (
+                      <li key={post.id} className="min-w-0">
+                        <ExploreThumb post={post} />
+                      </li>
+                    ))}
+                  </ul>
+                  <LoadMore
+                    // A new list starts its own paging history.
+                    key={cleanQuery}
+                    hasMore={hasMoreGrid}
+                    isLoading={isPagingGrid}
+                    hasError={pagingError}
+                    onLoadMore={loadMoreGrid}
+                    className="mt-6"
+                  />
+                </>
+              )}
+            </AsyncContent>
+          </ClientOnly>
+        </ResultsRegion>
       </div>
 
       <MobileBottomNav />
@@ -311,9 +332,12 @@ export default function ExplorePage() {
   )
 }
 
-const EmptyState = ({ title, detail }: { title: string; detail: string }) => (
-  <div className="py-24 text-center text-ink-soft">
-    <p className="text-lg font-semibold text-ink">{title}</p>
-    <p className="mt-1 text-sm">{detail}</p>
-  </div>
-)
+/** The results are a tab panel only while there are tabs above them. */
+const ResultsRegion = ({ isTabbed, tab, children }: { isTabbed: boolean; tab: ResultTab; children: ReactNode }) =>
+  isTabbed ? (
+    <TabPanel id="search-results" value={tab}>
+      {children}
+    </TabPanel>
+  ) : (
+    <div>{children}</div>
+  )

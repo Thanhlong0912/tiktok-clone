@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ImMusic } from 'react-icons/im'
 import { createBucketUrl } from '@/data/storage/mediaUrl'
 import { PostWithProfile } from '@/domain/post'
+import Avatar from '@/ui/Avatar'
 import CaptionText from '@/features/post/CaptionText'
 
 type DetailPostInfoProps = {
@@ -25,16 +26,12 @@ const DetailPostInfo = ({
 }: DetailPostInfoProps) => (
   <div className={`min-w-0 text-white ${className}`}>
     <div className="pointer-events-auto flex w-fit min-w-0 max-w-full items-center gap-2.5">
-      <Link href={`/profile/${post.user_id}`} className="shrink-0">
-        {post.profile.image ? (
-          <img
-            className="h-8 w-8 rounded-full border border-white/40 object-cover lg:h-9 lg:w-9"
-            src={createBucketUrl(post.profile.image)}
-            alt=""
-          />
-        ) : (
-          <span className="block h-8 w-8 rounded-full bg-white/20 lg:h-9 lg:w-9" />
-        )}
+      {/* The name beside it is the same link; one is enough for the keyboard. */}
+      <Link href={`/profile/${post.user_id}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+        <Avatar
+          src={createBucketUrl(post.profile.image)}
+          className="h-8 w-8 border border-white/40 lg:h-9 lg:w-9"
+        />
       </Link>
       <Link
         href={`/profile/${post.user_id}`}
@@ -51,7 +48,7 @@ const DetailPostInfo = ({
           className={`shrink-0 rounded-full px-3.5 py-1 text-[14px] font-semibold transition-colors disabled:opacity-60 ${
             isFollowing
               ? 'bg-white/20 text-white hover:bg-white/30'
-              : 'bg-tiktok text-white hover:bg-tiktok-hover'
+              : 'bg-accent text-white hover:bg-accent-hover'
           }`}
         >
           {isFollowing ? 'Following' : 'Follow'}

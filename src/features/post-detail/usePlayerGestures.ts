@@ -81,6 +81,8 @@ export default function usePlayerGestures({
    */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // An open dialog has already answered this key.
+      if (event.defaultPrevented) return
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
 

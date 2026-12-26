@@ -1,11 +1,15 @@
 import { useRouter } from 'next/navigation'
 import { Cropper } from 'react-advanced-cropper';
 import 'react-advanced-cropper/dist/style.css';
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { BsPencil } from "react-icons/bs";
 import { AiOutlineClose } from "react-icons/ai";
-import { BiLoaderCircle } from "react-icons/bi";
-import TextInput from '@/ui/TextInput';
+import Avatar from '@/ui/Avatar'
+import Button from '@/ui/Button'
+import ModalShell from '@/ui/ModalShell'
+import { Skeleton } from '@/ui/Skeleton'
+import StateMessage from '@/ui/StateMessage'
+import TextField, { fieldClassName, focusField } from '@/ui/TextField'
 import { useGeneralStore } from '@/state/ui';
 import { useUser } from '@/state/session';
 import { updateProfile, updateProfileImage, fetchProfile } from '@/data/profiles';
@@ -45,6 +49,10 @@ const EditProfileOverlay = () => {
     >('idle');
     const [isUpdating, setIsUpdating] = useState(false);
     const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+    // The form must not open on blank fields: saving them would erase the bio.
+    const [hasLoadError, setHasLoadError] = useState(false)
+    const [loadAttempt, setLoadAttempt] = useState(0)
+    const formRef = useRef<HTMLFormElement>(null)
     const [error, setError] = useState<FieldError | null>(null)
 
     const userId = contextUser?.user?.id
@@ -58,10 +66,12 @@ const EditProfileOverlay = () => {
 
         let active = true
         setIsLoadingProfile(true)
+        setHasLoadError(false)
 
         fetchProfile(userId)
             .then((profile) => {
-                if (!active || !profile) return
+                if (!active) return
+                if (!profile) return setHasLoadError(true)
                 setUserName(profile.name || '')
                 setUserBio(profile.bio || '')
                 setUserImage(profile.image || '')
@@ -70,14 +80,14 @@ const EditProfileOverlay = () => {
             })
             .catch((error) => {
                 console.error(error)
-                if (active) showToast('Could not load your profile', 'error')
+                if (active) setHasLoadError(true)
             })
             .finally(() => {
                 if (active) setIsLoadingProfile(false)
             })
 
         return () => { active = false }
-    }, [userId])
+    }, [userId, loadAttempt])
 
     /**
      * Availability is checked live, on a debounce, so the field can tell the
@@ -138,9 +148,7 @@ const EditProfileOverlay = () => {
     }
 
     const updateUserInfo = async () => {
-        let isError = validate()
-        if (isError) return
-        if (!userId) return
+        if (isUpdating || validate() || !userId) return
 
         const handleChanged = userHandle !== originalHandle
 
@@ -200,9 +208,7 @@ const EditProfileOverlay = () => {
     }
 
     const cropAndUpdateImage = async () => {
-        let isError = validate()
-        if (isError) return
-        if (!userId) return
+        if (isUpdating || !userId) return
 
         if (!file || !cropper) {
             showToast('Choose an image first', 'error')
@@ -233,12 +239,7 @@ const EditProfileOverlay = () => {
         }
     }
 
-    const showError = (type: string) => {
-        if (error && Object.entries(error).length > 0 && error?.type == type) {
-            return error.message
-        }
-        return ''
-    }
+    const errorFor = (type: string) => (error?.type === type ? error.message : '')
 
     const validate = () => {
         setError(null)
@@ -248,7 +249,7 @@ const EditProfileOverlay = () => {
         // otherwise silently clobber the earlier one.
         let firstError: FieldError | null = null
 
-        if (!userName) {
+        if (!userName.trim()) {
             firstError = firstError ?? { type: 'userName', message: 'A name is required' }
             isError = true
         }
@@ -269,237 +270,185 @@ const EditProfileOverlay = () => {
             }
         }
 
-        if (firstError) setError(firstError)
+        if (firstError) {
+            setError(firstError)
+            focusField(formRef.current, firstError.type)
+        }
         return isError
     }
 
-  return (
-    <>
-       <div
-            id="EditProfileOverlay"
-            className="fixed flex justify-center pt-14 md:pt-[105px] z-50 top-0 left-0 w-full h-full bg-black bg-opacity-50 overflow-auto"
+    const close = () => {
+        if (!isUpdating) setIsEditProfileOpen(false)
+    }
+
+    const isReady = !isLoadingProfile && !hasLoadError
+
+    return (
+        <ModalShell
+            isOpen
+            label="Edit profile"
+            onClose={close}
+            // A click that misses the panel would throw away what was typed.
+            closeOnBackdrop={false}
+            className="max-h-[90dvh] w-full max-w-[560px] rounded-lg bg-surface text-ink"
         >
-            <div
-                className={`
-                    relative bg-surface w-full max-w-[700px] sm:h-[580px] h-[655px] mx-3 p-4 rounded-lg mb-10
-                    ${!uploadedImage ? 'h-[655px]' : 'h-[580px]'}
-                `}
-            >
-                <div className="absolute flex items-center justify-between w-full p-5 left-0 top-0 border-b border-line">
-                    <h1 className="text-[22px] font-medium text-ink">
-                        Edit profile
-                    </h1>
-                    <button
-                        disabled={isUpdating}
-                        onClick={() => setIsEditProfileOpen(false)}
-                        className="hover:bg-surface-subtle p-1 rounded-full text-ink"
-                    >
-                        <AiOutlineClose size="25"/>
-                    </button>
-                </div>
-
-                <div className={`h-[calc(500px-200px)] ${!uploadedImage ? 'mt-16' : 'mt-[58px]'}`}>
-
-                    {isLoadingProfile ? (
-                        <div className="flex h-full items-center justify-center">
-                            <BiLoaderCircle className="animate-spin text-ink-soft" size="30" />
-                        </div>
-                    ) : !uploadedImage ? (
-                        <div>
-                            <div
-                                id="ProfilePhotoSection"
-                                className="flex flex-col border-b border-line sm:h-[118px] h-[145px] px-1.5 py-2 w-full"
-                            >
-                                <h3 className="font-semibold text-[15px] sm:mb-0 mb-1 text-ink sm:w-[160px] sm:text-left text-center">
-                                    Profile photo
-                                </h3>
-
-                                <div className="flex items-center justify-center sm:-mt-6">
-                                    <label htmlFor="image" className="relative cursor-pointer">
-
-                                        <img className="rounded-full" width="95" src={createBucketUrl(userImage)} />
-
-                                        <button className="absolute bottom-0 right-0 rounded-full bg-surface shadow-xl border p-1 border-line inline-block w-[32px] h-[32px] text-ink">
-                                            <BsPencil size="17" className="ml-0.5"/>
-                                        </button>
-                                    </label>
-                                    <input
-                                        className="hidden"
-                                        type="file"
-                                        id="image"
-                                        onChange={getUploadedImage}
-                                        accept="image/png, image/jpeg, image/jpg"
-                                    />
-                                </div>
-                            </div>
-
-                            <div
-                                id="UserNameSection"
-                                className="flex flex-col border-b border-line sm:h-[118px]  px-1.5 py-2 mt-1.5  w-full"
-                            >
-                                <h3 className="font-semibold text-[15px] sm:mb-0 mb-1 text-ink sm:w-[160px] sm:text-left text-center">
-                                    Name
-                                </h3>
-
-                                <div className="flex items-center justify-center sm:-mt-6">
-                                    <div className="sm:w-[60%] w-full max-w-md">
-
-                                        <TextInput
-                                            string={userName}
-                                            placeholder="Name"
-                                            onUpdate={setUserName}
-                                            inputType="text"
-                                            error={showError('userName')}
-                                        />
-
-                                        <p className={`relative text-[11px] text-ink-soft ${error ? 'mt-1' : 'mt-4'}`}>
-                                            This is the display name shown on your profile and posts.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                id="UserHandleSection"
-                                className="flex flex-col border-b border-line sm:h-[118px]  px-1.5 py-2 mt-1.5  w-full"
-                            >
-                                <h3 className="font-semibold text-[15px] sm:mb-0 mb-1 text-ink sm:w-[160px] sm:text-left text-center">
-                                    Username
-                                </h3>
-
-                                <div className="flex items-center justify-center sm:-mt-6">
-                                    <div className="sm:w-[60%] w-full max-w-md">
-
-                                        <TextInput
-                                            string={userHandle}
-                                            placeholder="username"
-                                            onUpdate={setUserHandle}
-                                            inputType="text"
-                                            error={showError('handle')}
-                                        />
-
-                                        {/* Live availability, not a substitute for set_handle's own
-                                            check on Save -- handle_available is advisory only (see
-                                            src/data/handles.ts), a stale "available" here can never
-                                            get past validate(). */}
-                                        <p
-                                            className={`relative text-[11px] ${
-                                                handleAvailability === 'taken'
-                                                    ? 'text-red-500'
-                                                    : handleAvailability === 'available'
-                                                    ? 'text-green-600'
-                                                    : 'text-ink-soft'
-                                            } ${error ? 'mt-1' : 'mt-4'}`}
-                                        >
-                                            {handleAvailability === 'checking' && 'Checking availability…'}
-                                            {handleAvailability === 'available' && 'This username is available.'}
-                                            {handleAvailability === 'taken' && 'That username is taken.'}
-                                            {handleAvailability === 'idle' &&
-                                                'Usernames can only contain letters, numbers, underscores, and periods. Changing your username will also change your profile link.'}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                id="UserBioSection"
-                                className="flex flex-col sm:h-[120px]  px-1.5 py-2 mt-2 w-full"
-                            >
-                                <h3 className="font-semibold text-[15px] sm:mb-0 mb-1 text-ink sm:w-[160px] sm:text-left text-center">
-                                    Bio
-                                </h3>
-
-                                <div className="flex items-center justify-center sm:-mt-6">
-                                    <div className="sm:w-[60%] w-full max-w-md">
-                                        <textarea
-                                            cols={30}
-                                            rows={4}
-                                            onChange={e => setUserBio(e.target.value)}
-                                            value={userBio || ''}
-                                            maxLength={80}
-                                            className="
-                                                resize-none
-                                                w-full
-                                                bg-surface-subtle
-                                                text-ink
-                                                border
-                                                border-line
-                                                rounded-md
-                                                py-2.5
-                                                px-3
-                                                focus:outline-none
-                                            "
-                                        ></textarea>
-                                        <p className="text-[11px] text-ink-soft">{userBio ? userBio.length : 0}/80</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="w-full max-h-[420px] mx-auto bg-black circle-stencil">
-                            <Cropper
-                                stencilProps={{ aspectRatio: 1 }}
-                                className="h-[400px]"
-                                onChange={(cropper) => setCropper(cropper.getCoordinates())}
-                                src={uploadedImage}
-                            />
-                        </div>
-                    )}
-
-                </div>
-
-
-                <div
-                    id="ButtonSection"
-                    className="absolute p-5 left-0 bottom-0 border-t border-line w-full"
+            <div className="flex shrink-0 items-center justify-between border-b border-line p-4 sm:px-5">
+                <h1 className="text-[20px] font-semibold sm:text-[22px]">Edit profile</h1>
+                <button
+                    type="button"
+                    onClick={close}
+                    aria-label="Close"
+                    className="rounded-full p-1.5 text-ink hover:bg-surface-subtle"
                 >
-                    {!uploadedImage ? (
-                        <div id="UpdateInfoButtons" className="flex items-center justify-end">
+                    <AiOutlineClose aria-hidden="true" size="22" />
+                </button>
+            </div>
 
-                            <button
-                                disabled={isUpdating}
-                                onClick={() => setIsEditProfileOpen(false)}
-                                className="flex items-center border border-line rounded-sm px-3 py-[6px] hover:bg-surface-subtle"
-                            >
-                                <span className="px-2 font-medium text-[15px] text-ink">Cancel</span>
-                            </button>
-
-                            <button
-                                disabled={isUpdating}
-                                onClick={() => updateUserInfo()}
-                                className="flex items-center bg-tiktok text-white rounded-md ml-3 disabled:opacity-60 px-3 py-[6px]"
-                            >
-                                <span className="mx-4 font-medium text-[15px]">
-                                    {isUpdating ? <BiLoaderCircle color="#ffffff" className="my-1 mx-2.5 animate-spin" /> : "Save" }
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5" aria-busy={isLoadingProfile}>
+                {isLoadingProfile ? (
+                    <div className="space-y-6">
+                        <p role="status" className="sr-only">Loading your profile</p>
+                        <Skeleton className="mx-auto h-[95px] w-[95px] rounded-full" />
+                        <Skeleton className="h-11 w-full rounded-md" />
+                        <Skeleton className="h-11 w-full rounded-md" />
+                        <Skeleton className="h-24 w-full rounded-md" />
+                    </div>
+                ) : hasLoadError ? (
+                    <StateMessage
+                        tone="error"
+                        size="compact"
+                        title="Couldn't load your profile."
+                        detail="Check your connection and try again."
+                        action={<Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</Button>}
+                    />
+                ) : uploadedImage ? (
+                    <div className="circle-stencil mx-auto max-h-[420px] w-full bg-black">
+                        <Cropper
+                            stencilProps={{ aspectRatio: 1 }}
+                            className="h-[min(400px,55dvh)]"
+                            onChange={(cropper) => setCropper(cropper.getCoordinates())}
+                            src={uploadedImage}
+                        />
+                    </div>
+                ) : (
+                    <form
+                        id="edit-profile"
+                        ref={formRef}
+                        noValidate
+                        onSubmit={(event) => {
+                            event.preventDefault()
+                            void updateUserInfo()
+                        }}
+                        className="space-y-5"
+                    >
+                        <div className="flex justify-center">
+                            {/* The input is hidden from view, not from the keyboard;
+                                the ring shows when it has focus. */}
+                            <label className="relative cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface">
+                                <span className="sr-only">Change profile photo</span>
+                                <input
+                                    className="sr-only"
+                                    type="file"
+                                    onChange={getUploadedImage}
+                                    accept="image/png, image/jpeg, image/jpg"
+                                />
+                                <Avatar src={createBucketUrl(userImage)} className="h-[95px] w-[95px]" />
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-xl"
+                                >
+                                    <BsPencil size="16" />
                                 </span>
-                            </button>
-
+                            </label>
                         </div>
+
+                        <TextField
+                            label="Name"
+                            name="userName"
+                            autoComplete="name"
+                            value={userName}
+                            onChange={setUserName}
+                            error={errorFor('userName')}
+                            hint="This is the display name shown on your profile and posts."
+                        />
+
+                        <TextField
+                            label="Username"
+                            name="handle"
+                            autoComplete="username"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            value={userHandle}
+                            onChange={setUserHandle}
+                            error={errorFor('handle')}
+                            /* Live availability, not a substitute for set_handle's own
+                               check on Save -- handle_available is advisory only (see
+                               src/data/handles.ts), a stale "available" here can never
+                               get past validate(). */
+                            hint={
+                                <span
+                                    role="status"
+                                    className={
+                                        handleAvailability === 'taken'
+                                            ? 'text-accent-ink'
+                                            : handleAvailability === 'available'
+                                            ? 'text-green-700 dark:text-green-400'
+                                            : undefined
+                                    }
+                                >
+                                    {handleAvailability === 'checking' && 'Checking availability…'}
+                                    {handleAvailability === 'available' && 'This username is available.'}
+                                    {handleAvailability === 'taken' && 'That username is taken.'}
+                                    {handleAvailability === 'idle' &&
+                                        'Usernames can only contain letters, numbers, underscores, and periods. Changing your username will also change your profile link.'}
+                                </span>
+                            }
+                        />
+
+                        <div>
+                            <label htmlFor="edit-profile-bio" className="mb-1 block text-[14px] font-semibold text-ink">
+                                Bio
+                            </label>
+                            <textarea
+                                id="edit-profile-bio"
+                                rows={3}
+                                maxLength={80}
+                                value={userBio}
+                                onChange={(event) => setUserBio(event.target.value)}
+                                aria-describedby="edit-profile-bio-count"
+                                className={`resize-none ${fieldClassName}`}
+                            />
+                            <p id="edit-profile-bio-count" className="mt-1 text-[12px] text-ink-soft">
+                                {userBio.length}/80<span className="sr-only"> characters</span>
+                            </p>
+                        </div>
+                    </form>
+                )}
+            </div>
+
+            {isReady ? (
+                <div className="flex shrink-0 justify-end gap-3 border-t border-line p-4 sm:px-5">
+                    <Button
+                        variant="outline"
+                        shape="rounded"
+                        disabled={isUpdating}
+                        onClick={() => (uploadedImage ? setUploadedImage(null) : close())}
+                    >
+                        Cancel
+                    </Button>
+                    {uploadedImage ? (
+                        <Button shape="rounded" isLoading={isUpdating} onClick={() => void cropAndUpdateImage()}>
+                            Apply
+                        </Button>
                     ) : (
-                        <div id="CropperButtons" className="flex items-center justify-end" >
-
-                            <button
-                                onClick={() => setUploadedImage(null)}
-                                className="flex items-center border border-line rounded-sm px-3 py-[6px] hover:bg-surface-subtle"
-                            >
-                                <span className="px-2 font-medium text-[15px] text-ink">Cancel</span>
-                            </button>
-
-                            <button
-                                onClick={() => cropAndUpdateImage()}
-                                className="flex items-center bg-tiktok text-white rounded-md ml-3 disabled:opacity-60 px-3 py-[6px]"
-                            >
-                                <span className="mx-4 font-medium text-[15px]">
-                                    {isUpdating ? <BiLoaderCircle color="#ffffff" className="my-1 mx-2.5 animate-spin" /> : "Apply" }
-                                </span>
-                            </button>
-                        </div>
+                        <Button type="submit" form="edit-profile" shape="rounded" isLoading={isUpdating}>
+                            Save
+                        </Button>
                     )}
                 </div>
-            </div>
-        </div>
-    </>
-  )
+            ) : null}
+        </ModalShell>
+    )
 }
 
 export default EditProfileOverlay

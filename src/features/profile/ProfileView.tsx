@@ -1,6 +1,13 @@
 "use client"
 
+import AsyncContent from "@/ui/AsyncContent"
+import Avatar from "@/ui/Avatar"
+import Button from "@/ui/Button"
+import { buttonStyles } from "@/ui/buttonStyles"
 import ClientOnly from "@/ui/ClientOnly"
+import { Skeleton, SkeletonTiles } from "@/ui/Skeleton"
+import StateMessage from "@/ui/StateMessage"
+import Tabs, { TabPanel } from "@/ui/Tabs"
 import PostUser from "./PostUser"
 import { useUser } from "@/state/session"
 import { createBucketUrl } from '@/data/storage/mediaUrl'
@@ -22,6 +29,19 @@ import { FiShare } from "react-icons/fi"
 import { IoSettingsOutline } from "react-icons/io5"
 
 
+type ProfileTab = 'posts' | 'liked' | 'saved' | 'reposts'
+
+const NO_POSTS: PostWithProfile[] = []
+
+const EMPTY_TITLE: Record<ProfileTab, string> = {
+    posts: 'No posts yet',
+    liked: 'No liked posts yet',
+    saved: 'No saved posts yet',
+    reposts: 'No reposts yet',
+}
+
+const GRID = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'
+
 const Profile = ({ params }: { params: { id: string } }) => {
     const contextUser = useUser()
     const viewerId = contextUser?.user?.id
@@ -33,14 +53,13 @@ const Profile = ({ params }: { params: { id: string } }) => {
     const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
     const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
     const [isFollowing, setIsFollowing] = useState<boolean>(false)
-    // Bumped after a follow or unfollow lands, to re-read the follower count.
-    const [followRevision, setFollowRevision] = useState<number>(0)
-    type ProfileTab = 'posts' | 'liked' | 'saved' | 'reposts'
+    // Bumped to read the header again: after a follow, or to retry.
+    const [summaryRevision, setSummaryRevision] = useState<number>(0)
     const [activeTab, setActiveTab] = useState<ProfileTab>('posts')
-    const [likedPosts, setLikedPosts] = useState<PostWithProfile[]>([])
-    const [savedPosts, setSavedPosts] = useState<PostWithProfile[]>([])
-    const [repostedPosts, setRepostedPosts] = useState<PostWithProfile[]>([])
-    const [isLoadingTab, setIsLoadingTab] = useState<boolean>(false)
+    // Every tab but 'posts', which lives in the store because deleting or liking
+    // a post has to reach it.
+    const [tabPosts, setTabPosts] = useState<Partial<Record<ProfileTab, PostWithProfile[]>>>({})
+    const [isLoadingTab, setIsLoadingTab] = useState<boolean>(true)
     const [tabError, setTabError] = useState<boolean>(false)
     const isOwnProfile = viewerId == params?.id
 
@@ -82,11 +101,7 @@ const Profile = ({ params }: { params: { id: string } }) => {
 
         loadSummary()
         return () => { active = false }
-    }, [params?.id, viewerId, followRevision])
-
-    useEffect(() => {
-        setPostsByUser(params?.id)
-    }, [viewerId, params?.id, setPostsByUser])
+    }, [params?.id, viewerId, summaryRevision])
 
     /**
      * postsByUser is a single shared slot in the feed store, so navigating from
@@ -97,9 +112,7 @@ const Profile = ({ params }: { params: { id: string } }) => {
      */
     useEffect(() => {
         clearUserPosts()
-        setLikedPosts([])
-        setSavedPosts([])
-        setRepostedPosts([])
+        setTabPosts({})
         setSummary(null)
         setIsProfileMissing(false)
         setIsFollowing(false)
@@ -107,32 +120,36 @@ const Profile = ({ params }: { params: { id: string } }) => {
     }, [params?.id, clearUserPosts])
 
     useEffect(() => {
-        const fetchTabPosts = async () => {
-            if (!params?.id || activeTab === 'posts') return
+        if (!params?.id) return
 
-            setIsLoadingTab(true)
-            setTabError(false)
-            try {
-                // One call each, and 'saved' is enforced server-side rather than
-                // just hidden in the UI -- the rows were world-readable before.
-                const posts = await fetchUserPosts(params.id, activeTab, null)
-                if (activeTab === 'liked') setLikedPosts(posts)
-                else if (activeTab === 'reposts') setRepostedPosts(posts)
-                else setSavedPosts(posts)
-            } catch (error) {
-                console.error(error)
-                // Previously swallowed, so a failed load rendered as
-                // "No liked posts yet" -- indistinguishable from an empty tab.
-                setTabError(true)
-            } finally {
-                setIsLoadingTab(false)
-            }
+        let active = true
+        setIsLoadingTab(true)
+        setTabError(false)
+
+        const load = async () => {
+            if (activeTab === 'posts') return setPostsByUser(params.id)
+
+            // 'saved' is enforced server-side rather than just hidden in the UI.
+            const posts = await fetchUserPosts(params.id, activeTab, null)
+            if (active) setTabPosts((current) => ({ ...current, [activeTab]: posts }))
         }
-        fetchTabPosts()
-        // tabReloadKey is what makes "Try again" work: re-selecting the tab that
-        // is already active does not change activeTab, so the previous retry
-        // button could never re-run this effect.
-    }, [activeTab, params?.id, tabReloadKey])
+
+        load()
+            .catch((error) => {
+                console.error(error)
+                if (active) setTabError(true)
+            })
+            .finally(() => {
+                if (active) setIsLoadingTab(false)
+            })
+
+        // A slow answer for the previous tab must not end this one's loading.
+        return () => { active = false }
+        // tabReloadKey is what makes "Try again" work: re-selecting the open tab
+        // changes nothing here.
+    }, [activeTab, params?.id, setPostsByUser, tabReloadKey, viewerId])
+
+    const visiblePosts = activeTab === 'posts' ? postsByUser : tabPosts[activeTab] ?? NO_POSTS
 
     // Saved is private to the profile owner; snap back if the viewer changes.
     useEffect(() => {
@@ -181,7 +198,7 @@ const Profile = ({ params }: { params: { id: string } }) => {
             setIsFollowing(!wasFollowing)
             await setFollowing(viewerId, params.id, !wasFollowing)
             setAuthorFollowed(params.id, !wasFollowing)
-            setFollowRevision((revision) => revision + 1)
+            setSummaryRevision((revision) => revision + 1)
         } catch (error) {
             console.error(error)
             setIsFollowing(wasFollowing)
@@ -195,19 +212,16 @@ const Profile = ({ params }: { params: { id: string } }) => {
     return (
       <MainLayout>
         <div className="flex min-h-[70dvh] w-full flex-col items-center justify-center px-8 pt-[76px] text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-subtle text-ink-soft">
-            <BsPerson size={32} />
-          </div>
-          <p className="mt-5 text-[20px] font-bold text-ink">Account not found</p>
-          <p className="mt-2 max-w-xs text-[15px] text-ink-soft">
-            This account doesn&apos;t exist, or it may have been removed.
-          </p>
-          <Link
-            href="/explore"
-            className="mt-5 rounded-md bg-tiktok px-6 py-2.5 text-[15px] font-semibold text-white hover:bg-tiktok-hover"
-          >
-            Discover creators
-          </Link>
+          <StateMessage
+            icon={BsPerson}
+            title="Account not found"
+            detail="This account doesn't exist, or it may have been removed."
+            action={
+              <Link href="/explore" className={buttonStyles({ shape: 'rounded' })}>
+                Discover creators
+              </Link>
+            }
+          />
         </div>
         <MobileBottomNav />
       </MainLayout>
@@ -219,25 +233,38 @@ const Profile = ({ params }: { params: { id: string } }) => {
       <MainLayout>
         <div className="pt-[76px] md:pt-[90px] ml-0 md:ml-[90px] 2xl:pl-[185px] lg:pl-[160px] lg:pr-0 w-full md:w-[calc(100%-90px)] px-3 md:px-0 md:pr-3 pb-24 md:pb-6 max-w-[1800px] 2xl:mx-auto">
 
-            <div className="flex w-full md:w-[calc(100vw-230px)]">
+            {statsError && !summary ? (
+                <StateMessage
+                    tone="error"
+                    size="compact"
+                    title="Couldn't load this profile."
+                    detail="Check your connection and try again."
+                    action={<Button onClick={() => setSummaryRevision((revision) => revision + 1)}>Try again</Button>}
+                />
+            ) : (
+            <>
+            <div className="flex w-full items-center" aria-busy={!currentProfile}>
 
                 <ClientOnly>
                     {currentProfile ? (
-                        <img className="w-[120px] min-w-[120px] rounded-full" src={createBucketUrl(currentProfile?.image)} />
+                        <Avatar src={createBucketUrl(currentProfile.image)} className="h-[96px] w-[96px] sm:h-[120px] sm:w-[120px]" />
                     ) : (
-                        <div className="min-w-[150px] h-[120px] bg-surface-subtle rounded-full" />
+                        <Skeleton className="h-[96px] w-[96px] shrink-0 rounded-full sm:h-[120px] sm:w-[120px]" />
                     )}
                 </ClientOnly>
 
-                <div className="ml-5 w-full">
+                <div className="ml-4 min-w-0 flex-1 sm:ml-5">
                     <ClientOnly>
-                        {currentProfile?.name ? (
+                        {currentProfile ? (
                             <div>
-                                <p className="text-[30px] text-ink font-bold truncate">{currentProfile?.name}</p>
-                                <p className="text-[18px] text-ink-soft truncate">@{currentProfile?.handle}</p>
+                                <h1 className="truncate text-[24px] font-bold text-ink sm:text-[30px]">{currentProfile.name}</h1>
+                                <p className="truncate text-[16px] text-ink-soft sm:text-[18px]">@{currentProfile.handle}</p>
                             </div>
                         ) : (
-                            <div className="h-[60px]" />
+                            <div className="space-y-2 py-2">
+                                <Skeleton className="h-6 w-1/2 max-w-[220px] rounded" />
+                                <Skeleton className="h-4 w-1/3 max-w-[140px] rounded" />
+                            </div>
                         )}
                     </ClientOnly>
 
@@ -264,14 +291,15 @@ const Profile = ({ params }: { params: { id: string } }) => {
                                 </Link>
                             </>
                         ) : (
-                            <button
+                            <Button
+                                size="sm"
+                                shape="rounded"
+                                variant={isFollowing ? 'outline' : 'primary'}
                                 onClick={toggleFollow}
-                                className={`flex item-center rounded-md py-1.5 px-8 mt-3 text-[15px] text-white font-semibold ${
-                                    isFollowing ? 'bg-gray-400' : 'bg-[#F02C56]'
-                                }`}
+                                className="mt-3 min-w-[110px]"
                             >
                                 {isFollowing ? 'Following' : 'Follow'}
-                            </button>
+                            </Button>
                         )}
                         <button
                             onClick={shareProfile}
@@ -305,72 +333,56 @@ const Profile = ({ params }: { params: { id: string } }) => {
             </div>
 
             <ClientOnly>
-                <p className="pt-4 mr-4 text-ink-soft font-light text-[15px] pl-1.5 max-w-[500px]">
+                <p className="max-w-[500px] break-words pt-4 text-[15px] text-ink-soft">
                     {currentProfile?.bio}
                 </p>
             </ClientOnly>
+            </>
+            )}
 
-            {/* Buttons in a tablist, not <li onClick>: the old markup could not
-                be reached or activated by keyboard at all. */}
-            <div role="tablist" aria-label="Profile content" className="w-full flex items-center pt-4 border-b border-line">
-                {([
-                    { id: 'posts' as const, label: 'Posts' },
-                    { id: 'liked' as const, label: 'Liked' },
+            <Tabs
+                id="profile-content"
+                label="Profile content"
+                isStretched
+                value={activeTab}
+                onChange={setActiveTab}
+                className="mt-4 max-w-[960px]"
+                items={[
+                    { id: 'posts', label: 'Posts' },
+                    { id: 'liked', label: 'Liked' },
                     ...(isOwnProfile ? [{ id: 'saved' as const, label: 'Saved' }] : []),
-                    { id: 'reposts' as const, label: 'Reposts' },
-                ]).map((tab) => (
-                    <button
-                        key={tab.id}
-                        role="tab"
-                        aria-selected={activeTab === tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`w-60 text-center py-2 text-[17px] font-semibold transition-colors ${activeTab === tab.id ? 'border-b-2 border-b-ink text-ink' : 'text-ink-soft hover:text-ink'}`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
+                    { id: 'reposts', label: 'Reposts' },
+                ]}
+            />
 
             <ClientOnly>
-                <div className="mt-4 grid 2xl:grid-cols-6 xl:grid-cols-5 lg:grid-cols-4 md:grid-cols-3 grid-cols-2 gap-3">
-                    {activeTab !== 'posts' && isLoadingTab ? (
-                        <div className="flex justify-center items-center h-20 col-span-full">
-                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ink"></div>
-                        </div>
-                    ) : tabError ? (
-                        <div className="col-span-full py-8 text-center">
-                            <p className="text-[15px] font-semibold text-ink">Could not load these posts.</p>
-                            <button
-                                onClick={() => setTabReloadKey((key) => key + 1)}
-                                className="mt-3 rounded-full bg-tiktok px-5 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-                            >
-                                Try again
-                            </button>
-                        </div>
-                    ) : activeTab === 'liked' ? (
-                        likedPosts.length > 0 ? (
-                            likedPosts.map((post) => <PostUser key={post.id} post={post} />)
-                        ) : (
-                            <div className="text-ink-soft font-light text-[15px]">No liked posts yet</div>
-                        )
-                    ) : activeTab === 'saved' ? (
-                        savedPosts.length > 0 ? (
-                            savedPosts.map((post) => <PostUser key={post.id} post={post} />)
-                        ) : (
-                            <div className="text-ink-soft font-light text-[15px]">No saved posts yet</div>
-                        )
-                    ) : activeTab === 'reposts' ? (
-                        repostedPosts.length > 0 ? (
-                            repostedPosts.map((post) => <PostUser key={post.id} post={post} />)
-                        ) : (
-                            <div className="text-ink-soft font-light text-[15px]">No reposts yet</div>
-                        )
-                    ) : postsByUser?.length > 0 ? (
-                        postsByUser.map((post) => <PostUser key={post.id} post={post} />)
-                    ) : (
-                        <div className="text-ink-soft font-light text-[15px]">No posts yet</div>
-                    )}
-                </div>
+                <TabPanel id="profile-content" value={activeTab}>
+                    <AsyncContent
+                        size="compact"
+                        // Posts already on screen stay there while they are refreshed.
+                        isLoading={isLoadingTab && visiblePosts.length < 1}
+                        loadingLabel="Loading posts"
+                        skeleton={<SkeletonTiles gridClassName={GRID} tileClassName="aspect-[3/4] rounded-md" />}
+                        error={
+                            tabError && visiblePosts.length < 1
+                                ? {
+                                    title: "Couldn't load these posts.",
+                                    onRetry: () => setTabReloadKey((key) => key + 1),
+                                }
+                                : null
+                        }
+                        isEmpty={visiblePosts.length < 1}
+                        empty={<StateMessage size="compact" title={EMPTY_TITLE[activeTab]} />}
+                    >
+                        <ul className={GRID}>
+                            {visiblePosts.map((post) => (
+                                <li key={post.id} className="min-w-0">
+                                    <PostUser post={post} />
+                                </li>
+                            ))}
+                        </ul>
+                    </AsyncContent>
+                </TabPanel>
             </ClientOnly>
 
             <div className="pb-20" />

@@ -41,12 +41,7 @@ export default function DetailCommentsSheet({ children, onClose }: DetailComment
 
   return (
     <div className="fixed inset-0 z-50 flex items-end">
-      <button
-        type="button"
-        aria-label="Close comments"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/45"
-      />
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/45" />
       <div
         className="tt-sheet-up relative flex h-[72dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface"
         style={{

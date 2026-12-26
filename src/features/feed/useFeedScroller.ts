@@ -80,6 +80,9 @@ export default function useFeedScroller({
       const target = event.target as HTMLElement | null
       const tag = target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
+      // Not behind an open dialog. The desktop comments drawer is not modal, so
+      // the keys still move the feed there and the comments follow.
+      if (document.querySelector('[aria-modal="true"]') || target?.closest('[role="menu"]')) return
 
       if (event.key === 'ArrowDown' || event.key === 'j') {
         event.preventDefault()

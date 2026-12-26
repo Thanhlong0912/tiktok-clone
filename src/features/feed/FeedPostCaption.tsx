@@ -3,6 +3,7 @@ import { ImMusic } from 'react-icons/im'
 import { createBucketUrl } from '@/data/storage/mediaUrl'
 import { formatCount } from '@/domain/formatNumber'
 import type { PostWithProfile } from '@/domain/post'
+import Avatar from '@/ui/Avatar'
 import CaptionText from '@/features/post/CaptionText'
 
 interface FeedPostCaptionProps {
@@ -25,10 +26,9 @@ export default function FeedPostCaption({
   return (
     <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+74px)] z-20 px-4 text-white md:bottom-0 md:p-5">
       <div className="mb-2 flex items-center gap-2">
-        <img
-          className="h-10 w-10 rounded-full border border-white/70 object-cover md:hidden"
+        <Avatar
           src={createBucketUrl(post.profile.image)}
-          alt=""
+          className="h-10 w-10 border border-white/70 md:hidden"
         />
         <Link
           href={`/profile/${post.profile.user_id}`}

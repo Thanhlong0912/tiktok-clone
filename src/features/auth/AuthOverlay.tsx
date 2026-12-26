@@ -16,7 +16,8 @@ import ModalShell from '@/ui/ModalShell'
  * ModalShell supplies Escape, backdrop close, focus trap and scroll lock.
  */
 const AuthOverlay = () => {
-  const { isLoginOpen, setIsLoginOpen } = useGeneralStore()
+  const isLoginOpen = useGeneralStore((state) => state.isLoginOpen)
+  const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
   const [isRegister, setIsRegister] = useState<boolean>(false)
 
   const close = () => setIsLoginOpen(false)
@@ -26,7 +27,7 @@ const AuthOverlay = () => {
       isOpen={isLoginOpen}
       label={isRegister ? 'Register' : 'Log in'}
       onClose={close}
-      className="max-h-[90dvh] w-full max-w-[470px] rounded-lg"
+      className="max-h-[90dvh] w-full max-w-[470px] rounded-lg bg-surface text-ink"
     >
       <div className="flex justify-end p-4 pb-0">
         <button
@@ -48,7 +49,7 @@ const AuthOverlay = () => {
         </span>
         <button
           onClick={() => setIsRegister((previous) => !previous)}
-          className="pl-1 text-[14px] font-semibold text-tiktok"
+          className="pl-1 text-[14px] font-semibold text-accent-ink"
         >
           {isRegister ? 'Log in' : 'Register'}
         </button>

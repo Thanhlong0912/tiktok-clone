@@ -6,6 +6,8 @@ import { usePostStore } from "@/state/posts"
 import { Suspense, TouchEvent, useCallback, useEffect, useRef, useState } from "react"
 import SearchParamReader from "@/ui/SearchParamReader"
 import { BsChevronDown, BsChevronUp } from "react-icons/bs"
+import Button from '@/ui/Button'
+import Spinner from '@/ui/Spinner'
 import ClientOnly from "@/ui/ClientOnly"
 import PostMain from "./PostMain"
 import PostSkeleton from "./PostSkeleton"
@@ -139,6 +141,7 @@ export default function FeedPage() {
       </Suspense>
 
       <MainLayout>
+        <h1 className="sr-only">{feedTab === 'following' ? 'Following' : 'For You'}</h1>
         <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-center md:hidden px-4 pb-3 pt-[calc(env(safe-area-inset-top)+8px)] text-white">
           <div className="flex items-center gap-5 text-[17px] font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]">
             <button onClick={switchToFollowing} className={`relative transition-opacity ${feedTab === 'following' ? 'opacity-100' : 'opacity-70'}`}>
@@ -177,21 +180,22 @@ export default function FeedPage() {
               <PostSkeleton />
             ) : displayedPosts.length < 1 ? (
               <div className="flex h-[100dvh] snap-start items-center justify-center bg-black px-8 text-center text-white md:h-[calc(100vh-60px)] md:bg-transparent md:text-black dark:md:text-white">
-                {feedError && feedTab === 'for-you' ? (
-                  <div>
+                {/* Following fails too, and used to say that nobody had posted. */}
+                {feedError ? (
+                  <div role="alert">
                     <p className="text-lg font-semibold">Couldn&apos;t load the feed.</p>
-                    <p className="mt-2 text-sm text-white/80 md:text-gray-500">Check your connection and try again.</p>
-                    <button
-                      onClick={() => void refreshFeed()}
-                      className="mt-4 rounded-full bg-tiktok px-6 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-                    >
-                      Retry
-                    </button>
+                    <p className="mt-2 text-sm text-white/80 md:text-ink-soft">Check your connection and try again.</p>
+                    <Button onClick={() => void refreshFeed()} className="mt-4">
+                      Try again
+                    </Button>
                   </div>
                 ) : feedTab === 'following' ? (
                   <div>
                     <p className="text-lg font-semibold">No posts from followed creators yet.</p>
-                    <p className="mt-2 text-sm text-white/80 md:text-gray-500">Switch to For You to discover more posts.</p>
+                    <p className="mt-2 text-sm text-white/80 md:text-ink-soft">Switch to For You to discover more posts.</p>
+                    <Button onClick={switchToForYou} className="mt-4">
+                      Go to For You
+                    </Button>
                   </div>
                 ) : (
                   <p className="text-lg font-semibold">No posts available yet.</p>
@@ -224,7 +228,8 @@ export default function FeedPage() {
                 )}
 
                 {isPageLoading ? (
-                  <div className="flex h-24 items-center justify-center text-sm text-white/70 md:text-ink-soft">
+                  <div role="status" className="flex h-24 items-center justify-center gap-2 text-sm text-white/70 md:text-ink-soft">
+                    <Spinner />
                     Loading more...
                   </div>
                 ) : null}
@@ -238,24 +243,18 @@ export default function FeedPage() {
                   <div className="flex h-32 snap-start items-center justify-center px-8 text-center text-sm text-white/70 md:text-ink-soft">
                     <div>
                       <p>Couldn&apos;t load more videos.</p>
-                      <button
-                        onClick={() => void retryLoadMore()}
-                        className="mt-3 rounded-full bg-tiktok px-5 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-                      >
+                      <Button onClick={() => void retryLoadMore()} className="mt-3">
                         Try again
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : !hasMore ? (
                   <div className="flex h-32 snap-start items-center justify-center px-8 text-center text-sm text-white/70 md:text-ink-soft">
                     <div>
                       <p>You are all caught up.</p>
-                      <button
-                        onClick={() => void refreshFeed()}
-                        className="mt-3 rounded-full bg-tiktok px-5 py-2 text-sm font-semibold text-white hover:bg-tiktok-hover"
-                      >
+                      <Button onClick={() => void refreshFeed()} className="mt-3">
                         Refresh feed
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : null}

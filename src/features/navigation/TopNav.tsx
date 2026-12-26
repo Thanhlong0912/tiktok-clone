@@ -11,6 +11,7 @@ import { AccountPreview } from '@/domain/profile';
 import { searchAccounts, searchHashtagNames } from '@/data/search';
 import { createBucketUrl } from '@/data/storage/mediaUrl';
 import { debounce } from 'debounce';
+import Avatar from '@/ui/Avatar';
 import ThemeToggle from './ThemeToggle';
 
 const TopNav = () => {
@@ -20,7 +21,10 @@ const TopNav = () => {
   const [searchProfiles, setSearchProfiles] = useState<AccountPreview[]>([])
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [showMenu, setShowMenu] = useState<boolean>(false)
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null)
+  const searchRef = useRef<HTMLDivElement | null>(null)
   const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
   const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([])
@@ -59,11 +63,18 @@ const TopNav = () => {
   useEffect(() => { setIsEditProfileOpen(false) }, [])
 
   useEffect(() => {
-    const onClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowMenu(false)
+    const onClickOutside = (e: MouseEvent | FocusEvent) => {
+      const target = e.target as Node
+      if (!menuRef.current?.contains(target)) setShowMenu(false)
+      if (!searchRef.current?.contains(target)) setIsSearchOpen(false)
     }
     document.addEventListener('mousedown', onClickOutside)
-    return () => document.removeEventListener('mousedown', onClickOutside)
+    // Tab out of either one closes it too.
+    document.addEventListener('focusin', onClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside)
+      document.removeEventListener('focusin', onClickOutside)
+    }
   }, [])
 
   // useMemo is load-bearing: this used to be created fresh on every render, so
@@ -93,7 +104,7 @@ const TopNav = () => {
   }
 
   return (
-    <div id="TopNav" className="fixed left-0 top-0 z-30 flex h-[60px] w-full items-center border-b border-line bg-surface">
+    <header id="TopNav" className="fixed left-0 top-0 z-30 flex h-[60px] w-full items-center border-b border-line bg-surface">
       <div className={`mx-auto flex w-full items-center justify-between gap-4 px-4 `}>
 
         <Link href="/" className="shrink-0">
@@ -101,17 +112,29 @@ const TopNav = () => {
           <img className="hidden w-[115px] min-w-[115px] dark:block" src="/images/tiktok-logo-white.png" alt="TikTok" />
         </Link>
 
-        <div className="relative hidden w-full max-w-[430px] items-center rounded-full bg-surface-subtle md:flex">
+        <div
+          role="search"
+          aria-label="Site"
+          ref={searchRef}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setIsSearchOpen(false)
+          }}
+          className="relative hidden w-full max-w-[430px] items-center rounded-full bg-surface-subtle focus-within:ring-2 focus-within:ring-ink md:flex"
+        >
           <input
             type="text"
+            aria-label="Search"
+            autoComplete="off"
+            onFocus={() => setIsSearchOpen(true)}
             value={searchQuery}
             onChange={(event) => {
               setSearchQuery(event.target.value)
+              setIsSearchOpen(true)
               handleSearchName(event)
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && searchQuery.trim()) {
-                setSearchProfiles([])
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing && searchQuery.trim()) {
+                setIsSearchOpen(false)
                 router.push(`/explore?q=${encodeURIComponent(searchQuery.trim())}`)
               }
             }}
@@ -119,7 +142,7 @@ const TopNav = () => {
             placeholder="Search accounts and videos"
           />
 
-          {searchQuery.trim() && (searchProfiles.length > 0 || tagSuggestions.length > 0) ? (
+          {isSearchOpen && searchQuery.trim() && (searchProfiles.length > 0 || tagSuggestions.length > 0) ? (
             <div className="absolute left-0 top-[52px] z-20 w-full overflow-hidden rounded-xl border border-line bg-surface-elevated py-1 shadow-rail">
               {tagSuggestions.map((tag) => (
                 <button
@@ -128,7 +151,7 @@ const TopNav = () => {
                     clearSearch()
                     router.push(`/explore?q=${encodeURIComponent(`#${tag}`)}`)
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2 hover:bg-surface-subtle"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 tt-focus-inset hover:bg-surface-subtle"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-subtle text-ink-soft">
                     <BsHash size={18} />
@@ -140,10 +163,10 @@ const TopNav = () => {
                 <Link
                   key={profile.id}
                   href={`/profile/${profile?.id}`}
-                  onClick={() => setSearchProfiles([])}
+                  onClick={() => setIsSearchOpen(false)}
                   className="flex items-center gap-2.5 px-3 py-2 hover:bg-surface-subtle"
                 >
-                  <img className="h-9 w-9 rounded-full object-cover" src={createBucketUrl(profile?.image)} alt={profile?.name} />
+                  <Avatar src={createBucketUrl(profile?.image)} className="h-9 w-9" />
                   <span className="truncate text-[15px] font-medium text-ink">@{profile?.handle}</span>
                 </Link>
               ))}
@@ -153,7 +176,7 @@ const TopNav = () => {
                   clearSearch()
                   router.push(`/explore?q=${encodeURIComponent(q)}`)
                 }}
-                className="flex w-full items-center gap-2.5 border-t border-line px-3 py-2.5 text-[14px] font-semibold text-tiktok hover:bg-surface-subtle"
+                className="flex w-full items-center gap-2.5 border-t border-line px-3 py-2.5 text-[14px] font-semibold text-accent-ink hover:bg-surface-subtle"
               >
                 <BiSearch size={17} />
                 View all results for “{searchQuery.trim()}”
@@ -181,19 +204,30 @@ const TopNav = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsLoginOpen(true)}
-                className="whitespace-nowrap rounded-md bg-tiktok px-4 py-[7px] text-[15px] font-semibold text-white transition-colors hover:bg-tiktok-hover md:px-5"
+                className="whitespace-nowrap rounded-md bg-accent px-4 py-[7px] text-[15px] font-semibold text-white transition-colors hover:bg-accent-hover md:px-5"
               >
                 Log in
               </button>
-              <BsThreeDotsVertical className="hidden text-ink md:block" size={22} />
+              <BsThreeDotsVertical aria-hidden="true" className="hidden text-ink md:block" size={22} />
             </div>
           ) : (
-            <div className="relative" ref={menuRef}>
+            <div
+              className="relative"
+              ref={menuRef}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !showMenu) return
+                setShowMenu(false)
+                menuButtonRef.current?.focus()
+              }}
+            >
               <button
+                ref={menuButtonRef}
+                aria-label="Account menu"
+                aria-expanded={showMenu}
                 onClick={() => setShowMenu((v) => !v)}
                 className="mt-1 rounded-full border border-line"
               >
-                <img className="h-[35px] w-[35px] rounded-full object-cover" src={createBucketUrl(userContext?.user?.image || '')} alt="Me" />
+                <Avatar src={createBucketUrl(userContext?.user?.image || '')} className="h-[35px] w-[35px]" />
               </button>
 
               {showMenu ? (
@@ -224,7 +258,7 @@ const TopNav = () => {
           )}
         </div>
       </div>
-    </div>
+    </header>
   )
 }
 
