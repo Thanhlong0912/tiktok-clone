@@ -94,8 +94,8 @@ chunk riêng của layout nên không cho thấy khác biệt này.
 
 Các mục này đổi hành vi, hạ tầng hoặc cần quyết định sản phẩm.
 
-- **Video.** Mỗi video là một file gốc, không transcode, không HLS. Giới hạn 200 MB
-  chỉ kiểm tra ở client. Đây là chi phí và độ trễ lớn nhất khi có nhiều người dùng.
+- **Video.** Mỗi video là một file gốc, không transcode, không HLS. Giới hạn
+  50 MB, kiểm tra ở cả client và kho file (migration 0021). Đây là chi phí và độ trễ lớn nhất khi có nhiều người dùng.
 - **Dòng nóng.** Mỗi lượt xem hoặc like cập nhật cùng một dòng `posts`. Bài viral sẽ
   xếp hàng chờ khóa.
 - **`refresh_post_scores`** gộp lại toàn bộ lượt xem của từng bài vừa có tương tác,

@@ -118,8 +118,11 @@ npm run media:refresh
 Report only. To write:
 
 ```bash
-npm run media:refresh -- --apply
+npm run media:refresh -- --apply --project=<ref>
 ```
+
+`--project` has to name the project in `NEXT_PUBLIC_SUPABASE_URL`, so a write never lands
+on a project you did not mean. A local stack does not need it.
 
 Needs `ffmpeg` and `ffprobe` on PATH (`brew install ffmpeg`), plus
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_BUCKET`, and
@@ -186,7 +189,7 @@ npm run media:orphans
 Report-only by default. To actually delete:
 
 ```bash
-npm run media:orphans -- --delete
+npm run media:orphans -- --delete --project=<ref>
 ```
 
 See the prerequisites above — this needs `.env` populated and Node ≥ 20.6.

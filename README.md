@@ -210,6 +210,9 @@ post to borrow a media key from. Every account it creates lives on
 npm run seed -- --clean
 ```
 
+Unless `.env` points at a local stack, both stop and ask you to name the project they are
+about to change, with `--project=<ref>`. Do not name your production project here.
+
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 The code is organised in layers, described in [docs/architecture.md](docs/architecture.md) and enforced by
