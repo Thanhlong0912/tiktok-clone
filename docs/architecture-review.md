@@ -3,6 +3,9 @@
 Ngày 26/12/2026. Phạm vi: toàn bộ `app/`, `libs/` và `supabase/migrations/`.
 Ràng buộc: không đổi chức năng, chỉ nâng chất lượng, khả năng mở rộng và bảo trì.
 
+Mục 1 đến 7 ghi lại thời điểm rà soát, nên dùng đường dẫn cũ (`app/utils`, `libs`). Cấu
+trúc hiện tại và bảng đường dẫn cũ sang mới nằm trong [architecture.md](architecture.md).
+
 ## 1. Hệ thống hoạt động thế nào
 
 ```
@@ -101,8 +104,7 @@ Các mục này đổi hành vi, hạ tầng hoặc cần quyết định sản 
 - **Giới hạn tần suất** chỉ có ở báo cáo vi phạm, và chưa có nơi xử lý báo cáo.
 - **Hồ sơ** chỉ hiện 24 bài, không tải thêm được.
 - **Bảo trì.** Chưa có CI, giám sát lỗi hay test end-to-end. Client Supabase không
-  có kiểu, và đó là lý do lỗi số 2 lọt qua TypeScript. Nhiều hàm bất đồng bộ mang
-  tên `use*` nhưng không phải hook.
+  có kiểu, và đó là lý do lỗi số 2 lọt qua TypeScript.
 
 ## 5. Thứ tự đề xuất
 
@@ -147,4 +149,21 @@ cần. Dữ liệu tải ngay lúc mở trang chủ tăng (2,4 -> 5,4 MB) vì vi
 trước. Không tìm thấy rò rỉ bộ nhớ khi chuyển trang: số node và listener không đổi sau
 12 lần.
 
-Hai số cuối bảng cần migration 0015.
+Hai số cuối bảng nhờ migration 0015, đã áp dụng lên production ngày 26/12/2026.
+
+## 8. Đợt tái cấu trúc theo lớp
+
+Ngày 26/12/2026. Không đổi hành vi, không migration, không thêm package.
+
+| | Trước | Sau |
+|---|---|---|
+| File ngoài lớp dữ liệu import Supabase client | có, cả component | 0, có test chặn |
+| File code lớn nhất | 1.026 dòng | 546 dòng |
+| `utils/feed.ts`, chứa mọi loại truy vấn | 478 dòng | tách thành 8 module theo chủ đề |
+| Phụ đề, trình phát nổi, tự cuộn | viết hai lần (feed và trang bài viết) | một hook mỗi loại |
+
+Đối chiếu hai bản production build trong Chromium với backend giả: 28 kịch bản, hơn 200
+bước, so DOM, trạng thái `<video>`, localStorage và request. Khác biệt duy nhất là dấu
+thời gian và stack trace in ra console. JavaScript mỗi trang chênh từ -0,3 đến +1,8 kB gzip.
+
+Các file còn lớn: `CommentThread` (546), `EditProfileOverlay` (505).

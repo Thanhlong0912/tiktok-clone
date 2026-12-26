@@ -16,7 +16,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { fetchAllRows } from './fetchAllRows'
 import { mapWithConcurrency } from './probe'
-import { getImagePostAudioId, getImagePostIds, isImagePost } from '@/app/utils/postMedia'
+import { getImagePostAudioId, getImagePostIds, isImagePost } from '@/domain/postMedia'
 
 const CHECK_CONCURRENCY = 8
 

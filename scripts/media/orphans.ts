@@ -1,6 +1,6 @@
 import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3'
 import { createClient } from '@supabase/supabase-js'
-import { getS3Endpoint } from '@/libs/storage/config'
+import { getS3Endpoint } from '@/data/storage/config'
 import { parseArgs, parseMinAgeHours } from './args'
 import { fetchAllRows } from './fetchAllRows'
 import { buildReferencedKeys, type CaptionRow, type PostRow, type ProfileRow } from './references'

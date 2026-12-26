@@ -17,7 +17,7 @@ meaningful sense — every byte the viewer sees still arrives in the browser.
 
 That shell exists because a client component cannot produce `<head>`, so a
 crawler fetching a post URL received markup with no post in it, and every link
-anyone pasted unfurled as the same generic app card. `app/utils/metadataFetch.ts`
+anyone pasted unfurled as the same generic app card. `src/data/linkPreviews.ts`
 resolves one — plain `fetch()` to the same `get_post` / `get_profile` RPCs the
 browser calls, executed as `anon`, which 0003 and 0011 already grant. No server
 client, no session, no service-role key, and the definer functions' own
@@ -35,7 +35,7 @@ their rows through ranking CTEs that never bring `profiles` into scope for
 that column, and threading a handle through would mean editing ranking logic
 for a column those queries otherwise have no need of. So a post's author
 handle resolves through one extra batched, cached lookup instead
-(`app/utils/handleLookup.ts`), coalesced across every card mounted in the same
+(`src/data/handleLookup.ts`), coalesced across every card mounted in the same
 render pass rather than fetched per card.
 
 Two rules hold for anything added to that file:
@@ -142,8 +142,8 @@ This app uses Supabase for Postgres, Auth and Storage. Before running it:
      real. It has been in the CHECK since 0002 and in the Activity renderer the
      whole time, but nothing ever inserted one, so an @mention linkified to a
      profile and notified nobody. Adds `public.mention_key` — which must stay
-     in step with `mentionKey()` in `app/utils/mentionKey.ts`, pinned by the
-     shared fixture in `app/utils/mentions.test.ts` — and a trigger on each of
+     in step with `mentionKey()` in `src/domain/mentionKey.ts`, pinned by the
+     shared fixture in `src/domain/mentionKey.test.ts` — and a trigger on each of
      `posts` and `comments`. Mentions whose key matches more than one account
      notify nobody, because `profiles.name` is not unique. Not backfilled:
      existing captions stay silent rather than firing hundreds of
@@ -163,8 +163,8 @@ This app uses Supabase for Postgres, Auth and Storage. Before running it:
      removes 0010's ambiguity guard and makes the previously-unmentionable
      accounts — the ones whose display names collided — mentionable. Without
      this file, every RPC that returns a `handle` column fails outright.
-     `app/utils/handle.ts` mirrors the SQL CHECK's pattern and is pinned by the
-     fixture in `app/utils/handle.test.ts`, the same discipline `mentionKey()` /
+     `src/domain/handle.ts` mirrors the SQL CHECK's pattern and is pinned by the
+     fixture in `src/domain/handle.test.ts`, the same discipline `mentionKey()` /
      `mention_key` and `normalizeTag` / `normalize_tag` already use elsewhere
      in this codebase.
    - `0012_handle_reservation_survives_deletion.sql` — keeps a deleted
@@ -212,7 +212,10 @@ npm run seed -- --clean
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The code is organised in layers, described in [docs/architecture.md](docs/architecture.md) and enforced by
+`src/architecture.test.ts`.
+
+You can start editing the page by modifying `src/features/feed/FeedPage.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
