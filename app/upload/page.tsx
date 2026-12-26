@@ -12,7 +12,7 @@ import ImageSlideshow from '../components/ImageSlideshow'
 import CaptionComposer from '../components/upload/CaptionComposer'
 import ThumbnailStrip from '../components/upload/ThumbnailStrip'
 import { useUser } from '../context/user'
-import useCreatePost from '../hooks/useCreatePost'
+import useCreatePost, { UnconfirmedPostError, type UnconfirmedPost } from '../hooks/useCreatePost'
 import UploadLayout from '../layouts/UploadLayout'
 import { UploadError } from '../types'
 import {
@@ -65,6 +65,9 @@ const Upload = () => {
     // Names the current pick. Reading a file takes a while, and by the time it
     // is done the creator may have changed or discarded it.
     const videoPickRef = useRef<number>(0)
+    // A publish that lost its connection, and the pick it was made from. Trying
+    // again with the same pick checks for that post before making another.
+    const unconfirmedRef = useRef<{ pick: File | File[]; post: UnconfirmedPost } | null>(null)
 
     // Waits for the auth check to settle. `user` is null both before and after
     // it, so redirecting on null alone bounced a signed-in visitor straight
@@ -185,6 +188,10 @@ const Upload = () => {
                 }
                 if (capture) {
                     frames.push({ file: capture.file, url: URL.createObjectURL(capture.file) })
+                } else if (frames.length < 1) {
+                    // This file cannot be drawn. Post waits for the covers, and
+                    // each further attempt can take 10 seconds to give up.
+                    break
                 }
             }
 
@@ -360,6 +367,8 @@ const Upload = () => {
 
     const clearVideo = () => {
         forgetVideoPick()
+        // Subtitles are timed to one video and mean nothing on the next.
+        setCaptionsFile(null)
         setVideoDisplay('')
         setVideoFile(null)
         setVideoMeta(null)
@@ -415,6 +424,8 @@ const Upload = () => {
             : { type: 'images', files: imageFiles, audioFile }
 
         if (!media) return
+        const pick = media.type === 'video' ? media.file : media.files
+        const unconfirmed = unconfirmedRef.current
         setIsUploading(true)
         setUploadProgress(0)
 
@@ -428,6 +439,7 @@ const Upload = () => {
                     poster: uploadMode === 'video' ? coverOptions[coverIndex]?.file ?? null : null,
                     metadata: uploadMode === 'video' ? videoMeta : null,
                     captions: uploadMode === 'video' ? captionsFile : null,
+                    unconfirmed: unconfirmed?.pick === pick ? unconfirmed.post : null,
                 }
             )
             // The post is live either way -- only the subtitle attach can fail
@@ -441,7 +453,12 @@ const Upload = () => {
             router.push(`/profile/${contextUser?.user?.id}`)
         } catch (error) {
             console.error(error)
-            showToast('Upload failed. Please try again.', 'error')
+            if (error instanceof UnconfirmedPostError) {
+                unconfirmedRef.current = { pick, post: error.post }
+                showToast('Connection lost. Press Post again to check whether your post went through.', 'error')
+            } else {
+                showToast('Upload failed. Please try again.', 'error')
+            }
         } finally {
             // Was set false only on the happy path AFTER router.push, so a
             // throw from the navigation left the button spinning forever.
@@ -902,7 +919,7 @@ const Upload = () => {
                                 Discard
                             </button>
                             <button
-                                disabled={isUploading || (uploadMode === 'video' && isReadingVideo)}
+                                disabled={isUploading || (uploadMode === 'video' && (isReadingVideo || isPreparingCover))}
                                 onClick={() => createNewPost()}
                                 className="rounded-lg border border-tiktok bg-tiktok px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-tiktok-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
                             >

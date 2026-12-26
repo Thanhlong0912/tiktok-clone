@@ -3,6 +3,23 @@ import { storage } from "@/libs/storage"
 import { createImagePostValue, createStorageKey, UploadPostMedia } from "../utils/postMedia"
 import type { VideoMetadata } from "../utils/posterFrame"
 
+/** Where to look for a post whose insert was never answered. */
+export interface UnconfirmedPost {
+    mediaValue: string
+    captionsKey: string
+}
+
+/**
+ * The connection dropped while the post was being created, so it may or may not
+ * be live. Pass `post` back as `extras.unconfirmed` to find out before
+ * publishing again.
+ */
+export class UnconfirmedPostError extends Error {
+    constructor(readonly post: UnconfirmedPost) {
+        super('The post may already be live')
+    }
+}
+
 interface CreatePostExtras {
     /** Cover frame captured in the browser. Optional -- a post without one
      *  still works, its thumbnails just have to decode video to paint. */
@@ -10,6 +27,43 @@ interface CreatePostExtras {
     metadata?: VideoMetadata | null
     /** Optional .vtt subtitle track, validated in the upload page. */
     captions?: File | null
+    /** An earlier attempt at this same post that ended in UnconfirmedPostError. */
+    unconfirmed?: UnconfirmedPost | null
+}
+
+/** The media key is unique to one attempt, so it identifies the post. */
+const findPostId = async (userId: string, mediaValue: string): Promise<string | null> => {
+    const { data, error } = await supabase
+        .from('posts')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('video_url', mediaValue)
+        .maybeSingle()
+
+    if (error) throw error
+    return data?.id ?? null
+}
+
+/**
+ * Reported, not thrown: the video is what the creator came to post, and it is
+ * already up. The upload page surfaces this as a warning and still navigates to
+ * the new post.
+ */
+const attachCaptions = async (postId: string, userId: string, captionsKey: string): Promise<boolean> => {
+    if (!captionsKey || !postId) return true
+
+    const { error } = await supabase.from('post_captions').insert({
+        post_id: postId,
+        user_id: userId,
+        lang: 'en',
+        label: 'English',
+        storage_key: captionsKey,
+    })
+    if (!error) return true
+
+    console.error('post_captions insert failed', error)
+    await storage.remove([captionsKey]).catch(() => {})
+    return false
 }
 
 const useCreatePost = async (
@@ -19,6 +73,17 @@ const useCreatePost = async (
     onProgress?: (percent: number) => void,
     extras?: CreatePostExtras
 ) => {
+    if (extras?.unconfirmed) {
+        const { mediaValue, captionsKey } = extras.unconfirmed
+        const postId = await findPostId(userId, mediaValue).catch(() => {
+            throw new UnconfirmedPostError({ mediaValue, captionsKey })
+        })
+
+        if (postId) {
+            return { postId, captionsAttached: await attachCaptions(postId, userId, captionsKey) }
+        }
+    }
+
     const uploadedFileIds: string[] = []
     let canRemoveMedia = true
     let postId = ''
@@ -106,39 +171,16 @@ const useCreatePost = async (
 
         if (error) {
             // No answer does not mean no post: the row may have been committed
-            // before the connection dropped. The media key is unique to this
-            // attempt, so it says whether that happened.
-            const { data: existing } = await supabase
-                .from('posts')
-                .select('id')
-                .eq('user_id', userId)
-                .eq('video_url', mediaValue)
-                .maybeSingle()
-
-            if (!existing) throw error
-            postId = existing.id
+            // before the connection dropped.
+            console.error(error)
+            const existing = await findPostId(userId, mediaValue).catch(() => null)
+            if (!existing) throw new UnconfirmedPostError({ mediaValue, captionsKey })
+            postId = existing
         } else {
             postId = created?.id ?? ''
         }
 
-        if (captionsKey && postId) {
-            const { error: captionsError } = await supabase.from('post_captions').insert({
-                post_id: postId,
-                user_id: userId,
-                lang: 'en',
-                label: 'English',
-                storage_key: captionsKey,
-            })
-
-            // Reported, not thrown: the video is what the creator came to post,
-            // and it is already up. The upload page surfaces this as a warning
-            // and still navigates to the new post.
-            if (captionsError) {
-                console.error('post_captions insert failed', captionsError)
-                await storage.remove([captionsKey]).catch(() => {})
-                captionsAttached = false
-            }
-        }
+        captionsAttached = await attachCaptions(postId, userId, captionsKey)
     } catch (error) {
         if (canRemoveMedia) {
             await storage.remove(uploadedFileIds).catch(() => {})
