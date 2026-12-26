@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const queries: string[][] = []
+let session: { user: { id: string } } | null = null
 vi.mock('./supabase', () => ({
   supabase: {
+    auth: { getSession: async () => ({ data: { session } }) },
     from: () => ({
       select: () => ({
         in: async (_column: string, ids: string[]) => {
@@ -16,7 +18,10 @@ vi.mock('./supabase', () => ({
 
 import { getHandles, peekHandle } from './handleLookup'
 
-beforeEach(() => { queries.length = 0 })
+beforeEach(() => {
+  queries.length = 0
+  session = { user: { id: 'me' } }
+})
 
 describe('getHandles', () => {
   it('sends calls made together as one query', async () => {
@@ -27,8 +32,7 @@ describe('getHandles', () => {
 
   it('does not ask again for an id that is already on its way', async () => {
     const page = getHandles(['c', 'd'])
-    await Promise.resolve()
-    expect(queries).toHaveLength(1)
+    await vi.waitFor(() => expect(queries).toHaveLength(1))
 
     expect(await getHandles(['c'])).toEqual({ c: 'h-c' })
     await page
@@ -39,5 +43,17 @@ describe('getHandles', () => {
     expect(peekHandle('e')).toBe('')
     await getHandles(['e'])
     expect(peekHandle('e')).toBe('h-e')
+  })
+
+  it('reads through the public API when signed out', async () => {
+    session = null
+    const fetched = vi.fn(async (url: string) =>
+      new Response(JSON.stringify({ data: [{ user_id: 'z', handle: 'h-z' }], next: null, url })))
+    vi.stubGlobal('fetch', fetched)
+
+    expect(await getHandles(['z', 'y'])).toEqual({ z: 'h-z' })
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/v1/handles?ids=y%2Cz'])
+    expect(queries).toHaveLength(0)
+    vi.unstubAllGlobals()
   })
 })

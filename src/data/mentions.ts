@@ -1,5 +1,7 @@
 import { supabase } from './supabase'
+import { isValidHandle } from '@/domain/handle'
 import { mentionKey } from '@/domain/mentionKey'
+import { isSignedOut, publicGet } from './publicApi/client'
 
 /**
  * Resolves an @mention (as stored in a caption, spaces stripped) back to the
@@ -34,6 +36,12 @@ export function resolveMentionUserId(name: string): Promise<string | null> {
   if (cached) return cached
 
   const promise = (async () => {
+    if (await isSignedOut()) {
+      if (!isValidHandle(key)) return null
+      return publicGet<Array<{ user_id: string }>>('handles', { name: key })
+        .then(({ data }) => data[0]?.user_id ?? null, () => null)
+    }
+
     const { data, error } = await supabase
       .from('profiles')
       .select('user_id')

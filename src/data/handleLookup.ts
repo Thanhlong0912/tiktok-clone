@@ -1,3 +1,5 @@
+import { formatIds, MAX_LOOKUP } from '@/domain/publicQuery'
+import { isSignedOut, publicGet } from './publicApi/client'
 import { supabase } from './supabase'
 
 /**
@@ -44,13 +46,25 @@ const inFlight = new Map<string, Promise<void>>()
 /** The handle if it is already known, so a card can draw it on first render. */
 export const peekHandle = (userId: string): string => cache.get(userId) ?? ''
 
+type HandleRow = { user_id: string; handle: string | null }
+
+async function readHandles(ids: string[]): Promise<{ data: HandleRow[] | null; error: unknown }> {
+  if (await isSignedOut()) {
+    const chunks = Array.from({ length: Math.ceil(ids.length / MAX_LOOKUP) }, (_, i) =>
+      ids.slice(i * MAX_LOOKUP, (i + 1) * MAX_LOOKUP)
+    )
+    return Promise.all(chunks.map((part) => publicGet<HandleRow[]>('handles', { ids: formatIds(part) })))
+      .then((answers) => ({ data: answers.flatMap(({ data }) => data), error: null }))
+      .catch((error) => ({ data: null, error }))
+  }
+
+  return supabase.from('profiles').select('user_id, handle').in('user_id', ids)
+}
+
 async function fetchBatch(ids: string[]): Promise<void> {
   if (ids.length < 1) return
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('user_id, handle')
-    .in('user_id', ids)
+  const { data, error } = await readHandles(ids)
 
   // Logged, not swallowed: the caller's effect only depends on the ids it
   // already had (see PostMain), so a dropped request here never retries --
@@ -61,7 +75,7 @@ async function fetchBatch(ids: string[]): Promise<void> {
     return
   }
 
-  ;(data ?? []).forEach((row: { user_id: string; handle: string | null }) => {
+  ;(data ?? []).forEach((row) => {
     if (row.user_id && row.handle) cache.set(row.user_id, row.handle)
   })
 }

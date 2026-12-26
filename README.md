@@ -213,7 +213,11 @@ npm run seed -- --clean
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 The code is organised in layers, described in [docs/architecture.md](docs/architecture.md) and enforced by
-`src/architecture.test.ts`.
+`src/architecture.test.ts`. How the system is meant to grow, the public API and the caching rules are in
+[docs/system-design.md](docs/system-design.md).
+
+`npm run test:db` applies every migration to a throwaway Postgres and checks the result. It needs the Postgres
+command line tools, or `TEST_DATABASE_URL` pointing at an empty database.
 
 You can start editing the page by modifying `src/features/feed/FeedPage.tsx`. The page auto-updates as you edit the file.
 

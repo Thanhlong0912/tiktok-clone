@@ -111,6 +111,15 @@ describe('architecture', () => {
     expect(violations).toEqual([])
   })
 
+  it('keeps the server side of the public API out of the browser', () => {
+    const violations = internal
+      .filter(({ to }) => to === 'data/publicApi/reads.ts')
+      .filter(({ from }) => !from.startsWith('app/api/'))
+      .map(({ from, to }) => `${from} -> ${to}`)
+
+    expect(violations).toEqual([])
+  })
+
   it('keeps React and Next out of the domain', () => {
     const violations = edges
       .filter(({ from, to }) => layerOf(from) === 'domain' && !imports.has(to))

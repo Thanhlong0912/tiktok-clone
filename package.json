@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
+    "test:db": "scripts/test-db.sh",
     "test:watch": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest",
     "media:orphans": "tsx --env-file=.env scripts/media/orphans.ts",
     "media:refresh": "tsx --env-file=.env scripts/media/refresh.ts",

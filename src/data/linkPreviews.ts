@@ -1,18 +1,18 @@
 import type { Metadata } from 'next'
+import { anonRpc } from '@/data/publicApi/anonRest'
 import { createBucketUrl } from '@/data/storage/mediaUrl'
+import { parseUuid } from '@/domain/publicQuery'
 import { postCard, profileCard, type SocialCard } from '@/domain/socialCard'
 
 /**
  * Server-side reads for link previews, and nothing else.
  *
- * This is the one place the app talks to Postgres from a server. It exists
- * because every interactive page is a client component, so a crawler that
+ * It exists because every interactive page is a client component, so a crawler that
  * fetches a post or profile URL receives markup with no post and no profile in
  * it -- which is why every shared link used to unfurl to the same generic card.
  *
- * It does NOT reopen the no-server-tier decision. There is no server client, no
- * session, and no service-role key: these are plain POSTs to the same
- * SECURITY DEFINER RPCs the browser calls, executed as `anon`, which
+ * There is no session and no service-role key: these are the SECURITY DEFINER
+ * RPCs the browser calls, executed as `anon` (see publicApi/anonRest.ts), which
  * 0003 and 0011 already grant. The definer functions' own `deleted_at is null`
  * and block predicates still apply, so this can only ever see what a logged-out
  * visitor could see -- exactly the right audience for a public preview.
@@ -22,30 +22,13 @@ import { postCard, profileCard, type SocialCard } from '@/domain/socialCard'
  * not only for crawlers.
  */
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
 /** Long enough that a link doing the rounds does not hammer the database,
  *  short enough that a fresh post's counts are not badly stale in a card. */
 const REVALIDATE_SECONDS = 300
 
 async function callRpc<T>(fn: string, body: Record<string, unknown>): Promise<T | null> {
-  if (!SUPABASE_URL || !ANON_KEY) return null
-
   try {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-      method: 'POST',
-      headers: {
-        apikey: ANON_KEY,
-        Authorization: `Bearer ${ANON_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      next: { revalidate: REVALIDATE_SECONDS },
-    })
-
-    if (!response.ok) return null
-    return (await response.json()) as T
+    return await anonRpc<T>(fn, body, { next: { revalidate: REVALIDATE_SECONDS } })
   } catch {
     // Network, DNS, timeout. The caller falls back to the generic card.
     return null
@@ -98,13 +81,10 @@ export function toMetadata(card: SocialCard | null, fallback: Metadata): Metadat
   }
 }
 
-/** A uuid, checked before it reaches the database: these ids come straight
- *  from the URL, and a malformed one makes the RPC raise rather than return
- *  empty -- a 500 in the logs for what is really just a bad link. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function fetchPostCard(postId: string): Promise<SocialCard | null> {
-  if (!UUID.test(postId)) return null
+  // These ids come straight from the URL, and a malformed one makes the RPC
+  // raise: a 500 in the logs for what is really just a bad link.
+  if (!parseUuid(postId)) return null
 
   const rows = await callRpc<FeedPostRow[]>('get_post', { p_post_id: postId })
   const row = rows?.[0]
@@ -120,7 +100,7 @@ export async function fetchPostCard(postId: string): Promise<SocialCard | null> 
 }
 
 export async function fetchProfileCard(userId: string): Promise<SocialCard | null> {
-  if (!UUID.test(userId)) return null
+  if (!parseUuid(userId)) return null
 
   const rows = await callRpc<ProfileRow[]>('get_profile', { p_user_id: userId })
   const row = rows?.[0]
