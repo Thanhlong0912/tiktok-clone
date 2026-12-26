@@ -108,6 +108,12 @@ describe('one post held in several places', () => {
     expect(row('home1').feed?.is_liked).toBeUndefined()
   })
 
+  it('a removed post leaves the feed and the profile grid', () => {
+    usePostStore.getState().removePost('home0')
+    expect(row('home0')).toMatchObject({ feed: undefined, profile: undefined })
+    expect(row('home1').feed).toBeDefined()
+  })
+
   it('a follow made on a profile reaches every post by that author', () => {
     usePostStore.getState().setAuthorFollowed('u', true)
     const { allPosts, postById } = usePostStore.getState()
