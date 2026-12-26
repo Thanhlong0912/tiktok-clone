@@ -26,5 +26,5 @@ run() { PGOPTIONS='-c client_min_messages=error' psql -X -q -v ON_ERROR_STOP=1 -
 
 run supabase/tests/supabase_stub.sql
 for file in supabase/migrations/*.sql; do run "$file"; done
-for file in supabase/migrations/001[6-9]*.sql; do run "$file"; done
+for file in supabase/migrations/001[6-9]*.sql supabase/migrations/00[2-9]*.sql; do run "$file"; done
 for file in supabase/tests/*.test.sql; do psql -X -q -A -t -v ON_ERROR_STOP=1 -f "$file" "$target" | tail -1; done
