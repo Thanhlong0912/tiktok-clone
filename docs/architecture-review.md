@@ -106,6 +106,10 @@ Các mục này đổi hành vi, hạ tầng hoặc cần quyết định sản 
 - **Bảo trì.** Chưa có CI, giám sát lỗi hay test end-to-end. Client Supabase không
   có kiểu, và đó là lý do lỗi số 2 lọt qua TypeScript.
 
+**Cập nhật 26/12/2026:** dòng nóng, `refresh_post_scores`, giới hạn tần suất và CI đã xử lý ở
+migration 0016 đến 0018. Điểm cũ và tìm kiếm xử lý ở 0019 và 0020. Chi tiết và số đo nằm
+trong [system-design.md](system-design.md).
+
 ## 5. Thứ tự đề xuất
 
 1. **Đã xong:** 0014 và 0013 đã áp dụng lên production ngày 26/12/2026.
