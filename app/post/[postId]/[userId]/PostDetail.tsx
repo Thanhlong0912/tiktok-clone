@@ -112,6 +112,7 @@ const Post = ({ params }: PostPageTypes) => {
   const [detailSource, setDetailSource] = useState<'home' | 'profile'>('home')
 
   const patchPost = usePostStore((state) => state.patchPost)
+  const removePost = usePostStore((state) => state.removePost)
   const openPostId = postById?.id
   const patchOpenPost = useCallback(
     (patch: Partial<EngagementState>) => {
@@ -386,6 +387,8 @@ const Post = ({ params }: PostPageTypes) => {
 
     try {
       await useDeletePostById(params.postId)
+      // The feed is not reloaded on the way back, so it would still show it.
+      removePost(params.postId)
       router.push(`/profile/${params.userId}`)
     } catch (error) {
       console.error(error)
