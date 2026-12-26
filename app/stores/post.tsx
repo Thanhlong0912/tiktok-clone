@@ -45,6 +45,7 @@ interface PostStore {
     loadMorePosts: () => Promise<void>;
     retryLoadMore: () => Promise<void>;
     refreshFeed: () => Promise<void>;
+    /** Takes a post out of every list. The open post stays until its page closes. */
     removePost: (postId: string) => void;
     /**
      * The same post can be in the feed, on a profile grid and open at once.
@@ -203,7 +204,11 @@ export const usePostStore = create<PostStore>()(
         },
 
         removePost: (postId: string) => {
-            set({ allPosts: get().allPosts.filter((post) => post.id !== postId) })
+            const isKept = (post: PostWithProfile) => post.id !== postId
+            set({
+                allPosts: get().allPosts.filter(isKept),
+                postsByUser: get().postsByUser.filter(isKept),
+            })
         },
 
         patchPost: (postId: string, patch: Partial<PostWithProfile>) => {
