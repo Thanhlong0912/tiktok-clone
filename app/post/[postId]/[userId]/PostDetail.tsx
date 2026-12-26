@@ -385,7 +385,7 @@ const Post = ({ params }: PostPageTypes) => {
     setIsDeleting(true)
 
     try {
-      await useDeletePostById(params.postId, postById.video_url)
+      await useDeletePostById(params.postId)
       router.push(`/profile/${params.userId}`)
     } catch (error) {
       console.error(error)
