@@ -27,9 +27,10 @@ src/
 | `features` | mọi lớp trên |
 | `app` | mọi lớp trên và `features` |
 
-Thêm ba quy tắc nữa:
+Thêm bốn quy tắc nữa:
 
 - Chỉ `data` được import Supabase client.
+- Chỉ `app/api` được import `data/publicApi/reads.ts`, phần chạy trên máy chủ.
 - Không có vòng import, cả giữa các file lẫn giữa các feature.
 - Mọi file phải thuộc một lớp.
 
@@ -40,6 +41,9 @@ thuộc feature nào. `comments` dùng `post`. Các màn hình (`feed`, `post-de
 ## Đặt code mới ở đâu
 
 - Câu truy vấn hoặc RPC mới: một hàm trong `data/`, trong file theo chủ đề.
+- Dữ liệu công khai mà khách chưa đăng nhập cũng đọc: thêm một khai báo trong
+  `data/publicApi/reads.ts` và một route trong `app/api/v1/`. Lý do và bảng endpoint nằm
+  trong [system-design.md](system-design.md).
 - Quy tắc tính được mà không cần mạng hay React: `domain/`, kèm test.
 - Thao tác gọi từ hai hàm `data` trở lên và phải xử lý khi hỏng giữa chừng: `services/`.
 - Trạng thái chỉ một màn hình dùng: hook trong feature đó. Hai màn hình không liên quan
