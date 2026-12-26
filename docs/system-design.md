@@ -102,14 +102,18 @@ Chỉ có `GET`, chỉ có dữ liệu công khai. Thành công trả `{ "data",
 | `/api/v1/users/:id/posts` | `tab`, `cursor`, `limit` ≤ 48 | 60 giây |
 | `/api/v1/hashtags/:tag/posts` | `cursor`, `limit` ≤ 48 | 60 giây |
 | `/api/v1/trending/hashtags`, `/trending/creators` | `limit` | 5 phút |
+| `/api/v1/search` | `q` (2 đến 80 ký tự) | 60 giây |
+| `/api/v1/search/videos` | `q`, `cursor`, `limit` ≤ 48 | 60 giây |
 | `/api/v1/handles` | `ids` (tối đa 50) hoặc `name` | 5 phút |
 | `/api/v1/health` | | không cache |
 
 - **400** `invalid_parameter`: tham số lạ hoặc sai. Không chạm database, nên `?x=1`, `?x=2`
   không thể đi vòng qua cache.
 - **404** `not_found`. **503** `unavailable`: database lỗi hoặc quá 8 giây.
-- **501** `not_available`: migration 0017 chưa chạy. Trình duyệt tự dùng lại `get_feed`. Có
-  thể bỏ nhánh này trong `src/data/posts.ts` sau khi migration đã chạy.
+- **501** `not_available`: hàm trong database chưa có, tức là migration của nó chưa chạy.
+
+`q` phải ở dạng chuẩn: chữ thường, không thừa khoảng trắng (`formatSearch` trong
+`src/domain/publicQuery.ts`). "Cats" và " cats" vì thế dùng chung một bản cache.
 
 Ghi dữ liệu vẫn đi qua PostgREST. Quá giới hạn thì nhận **429** và giao diện hoàn tác như
 mọi lỗi ghi khác.
@@ -124,8 +128,20 @@ mọi lỗi ghi khác.
 | 0016 | `post_watch_totals(post_id, viewers, watch_ms, completion, skips)` | Tổng theo bài, để tính điểm |
 | 0017 | `feed_snapshots(id, post_ids[], scores[], created_at)` | Thứ tự feed chung, giữ 1 giờ |
 | 0018 | Trigger `a_write_limit_trg` trên 7 bảng | Giới hạn tốc độ ghi theo tài khoản |
+| 0019 | Đường giảm điểm mới, `post_scores_computed_idx` | Bài cũ vẫn xếp theo chất lượng |
+| 0020 | `search_videos`, `search_users`, `profiles_handle_trgm_idx` | Tìm kiếm dùng được index |
 
 Cả ba bảng bật RLS và không có policy: chỉ các hàm trong migration đọc ghi được.
+
+### Điểm giảm theo tuổi bài
+
+Điểm giảm một nửa sau mỗi 15 giờ, nhưng không xuống dưới `0,25 / (1 + tuổi / 180 ngày)`. Trước
+0019 không có mức sàn: sau khoảng 10 ngày, like, thời lượng xem và sở thích của người xem đều
+bị nhân với gần 0, chỉ còn tỷ lệ bỏ qua quyết định thứ tự. Bài dưới khoảng 31 giờ tuổi không
+đổi điểm. Hai số 0,25 và 180 là chỗ để tinh chỉnh khi có số đo hành vi.
+
+Mỗi lượt `refresh_post_scores` chấm lại thêm tối đa 500 bài có điểm cũ hơn 6 giờ. Như vậy đủ
+cho khoảng 90.000 bài; nhiều hơn thì điểm chỉ cũ đi, không có gì hỏng.
 
 | Hành động | Giới hạn mỗi tài khoản |
 |---|---|
@@ -190,11 +206,21 @@ Số 1.800 ở dòng cuối là 9 lần gọi đo được ở mỗi lượt kh�
 đã có sẵn trong cache. CDN thật chia theo vùng nên số lần gọi sẽ cao hơn, nhưng vẫn không
 tăng theo số khách. Gom 50.000 lượt xem mất 225 ms, dựng feed chung mất 72 ms.
 
+Tìm kiếm trên 100.000 bài và 20.000 tài khoản, kết quả hai bản giống nhau:
+
+| Từ khóa | Trước 0020 | Sau 0020 |
+|---|---|---|
+| Hiếm (200 bài) | 34,7 ms | 0,7 ms |
+| Phổ biến (17.000 bài) | 20,5 ms | 7,4 ms |
+| 2 ký tự | 25,1 ms | 14,2 ms |
+| Từ khóa hiếm, 8 kết nối cùng lúc | 130 lượt/giây | 7.414 lượt/giây |
+
 ## 9. Triển khai
 
 1. Chạy `npm test`, `npm run test:db`, `npm run build`. CI chạy cả ba ở mỗi PR.
-2. Áp dụng 0016, 0017, 0018 theo thứ tự. Thứ tự so với deploy không quan trọng: code cũ chạy
-   được với database mới và ngược lại.
+2. Áp dụng các migration còn thiếu theo thứ tự số. 0016 đến 0018 đã chạy trên production ngày
+   26/12/2026. 0019 và 0020 áp dụng trước hay sau khi deploy đều được: code cũ chạy được với
+   database mới và ngược lại.
 3. Kiểm tra `/api/v1/health` trả 200, rồi trỏ một dịch vụ giám sát vào đó. Nó báo 503 khi
    database không trả lời hoặc feed chung quá 10 phút chưa được dựng lại.
 
@@ -205,8 +231,7 @@ Quay lui: deploy bản trước là đủ cho phần code. Nếu cần bỏ 0018
 
 ## 10. Chưa làm
 
-- Tìm kiếm khi chưa đăng nhập vẫn gọi thẳng database.
+- Từ khóa 2 ký tự quá ngắn cho index trigram nên vẫn đọc cả bảng.
 - Khóa anon là công khai, nên ai cố ý vẫn gọi được PostgREST trực tiếp. Chặn lưu lượng ở
   mức đó cần tường lửa trước database, không phải thay đổi trong app.
-- Điểm của bài không còn tương tác không giảm theo thời gian (xem architecture-review.md, mục 4).
 - Giám sát lỗi, nâng cấp Next.js 13.5.4, sinh kiểu từ database.

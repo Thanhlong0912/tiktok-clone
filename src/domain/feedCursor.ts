@@ -1,17 +1,10 @@
 /**
- * Cursor for the ranked For You feed.
+ * Where a feed has got to.
  *
- * A ranked feed cannot be paginated by score alone: scores move while the user
- * scrolls, so a post whose score rose would repeat on the next page and one
- * whose score fell would be skipped forever. Correctness therefore comes from
- * `feed_seen`, which get_feed writes server-side in the same statement that
- * selects a page. The score/id pair carried here is only a monotonicity guard
- * -- it keeps page N+1 from opening above the last row of page N.
- *
- * `score` is kept as the EXACT decimal STRING the server sent. get_feed rounds
- * to 9 decimal places for this reason: parsing to a JS number and re-printing
- * it would change the value, and the server compares (score, id) as a numeric
- * tuple. Never parseFloat it.
+ * The For You feed is not paged by this. Its scores move while the viewer
+ * scrolls, so the server remembers what each session was given, in `feed_seen`,
+ * and leaves that out of the next page. The Following feed is chronological and
+ * pages on (`ts`, `id`).
  */
 
 export const FEED_CURSOR_VERSION = 1
@@ -93,12 +86,6 @@ export function nextFeedCursor(
     id: last.id,
     t: startedAt,
   }
-}
-
-/** What get_feed expects as its p_cursor jsonb argument. */
-export function toRpcCursor(cursor: FeedCursor | null): Record<string, string> | null {
-  if (!cursor) return null
-  return { s: cursor.s, sc: cursor.sc, id: cursor.id }
 }
 
 /**

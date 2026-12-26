@@ -1,9 +1,12 @@
 import {
   formatKeyset,
+  formatRank,
   parseFeedCursor,
   parseIds,
   parseKeyset,
   parseLimit,
+  parseRank,
+  parseSearch,
   parseUuid,
 } from '@/domain/publicQuery'
 import { isValidHandle } from '@/domain/handle'
@@ -152,6 +155,38 @@ export const readTrendingCreators = publicRoute({
     const limit = parseLimit(query.get('limit'), 10, 30)
     if (!limit) return null
     return { data: await anonRpc('get_trending_creators', { p_limit: limit }, fresh) }
+  },
+})
+
+/** Accounts, hashtags and the first videos for one query. */
+export const readSearch = publicRoute({
+  query: ['q'],
+  ttl: 60,
+  read: async (query) => {
+    const q = parseSearch(query.get('q'))
+    return q === null ? null : { data: await anonRpc('search_top', { p_query: q }, fresh) }
+  },
+})
+
+export const readSearchVideos = publicRoute({
+  query: ['q', 'cursor', 'limit'],
+  ttl: 60,
+  read: async (query) => {
+    const q = parseSearch(query.get('q'))
+    const cursor = parseRank(query.get('cursor'))
+    const limit = parseLimit(query.get('limit'), 24, 48)
+    if (!q || !cursor || !limit) return null
+
+    const rows = await anonRpc<Array<{ id: string; score: number }>>(
+      'search_videos',
+      { p_query: q, p_cursor: cursor === 'first' ? null : cursor, p_limit: limit },
+      fresh
+    )
+    const last = rows[rows.length - 1]
+    return {
+      data: rows,
+      next: rows.length >= limit && last ? formatRank({ sc: String(last.score), id: last.id }) : null,
+    }
   },
 })
 

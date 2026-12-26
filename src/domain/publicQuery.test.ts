@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   formatIds,
   formatKeyset,
+  formatRank,
+  formatSearch,
   MAX_LOOKUP,
   parseFeedCursor,
   parseIds,
   parseKeyset,
   parseLimit,
+  parseRank,
+  parseSearch,
   parseUuid,
 } from './publicQuery'
 
@@ -42,6 +46,23 @@ describe('public API parameters', () => {
     expect(parseIds(null)).toBeNull()
     expect(parseIds(`${ID},x`)).toBeNull()
     expect(parseIds(Array(MAX_LOOKUP + 1).fill(ID).join(','))).toBeNull()
+  })
+
+  it('gives one search one address', () => {
+    for (const raw of ['Cats Dogs', '  cats   dogs ', 'CATS\tDOGS']) expect(formatSearch(raw)).toBe('cats dogs')
+    expect(formatSearch('Vie\u0323\u0302t')).toBe('vi\u1ec7t')
+    for (const raw of ['', ' a ', 'a']) expect(formatSearch(raw)).toBeNull()
+
+    const long = formatSearch(`${'a'.repeat(79)} b`) ?? ''
+    expect(long).toHaveLength(79)
+    expect(parseSearch(long)).toBe(long)
+    for (const raw of [null, '', 'a', 'Cats', 'cats ', 'a  b']) expect(parseSearch(raw)).toBeNull()
+  })
+
+  it('reads back the search cursor it wrote', () => {
+    expect(parseRank(formatRank({ sc: '12', id: ID }))).toEqual({ sc: '12', id: ID })
+    expect(parseRank(null)).toBe('first')
+    for (const raw of ['', '12', `-1~${ID}`, `1e3~${ID}`, '12~x', `12~${ID}~`]) expect(parseRank(raw)).toBeNull()
   })
 
   it('accepts only whole uuids', () => {

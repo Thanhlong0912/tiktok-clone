@@ -36,6 +36,9 @@ export default function useExploreGrid(query: string) {
   // main feed's dedup window.
   const sessionRef = useRef<string>('')
 
+  // Answers can arrive out of order; only the newest search may show its own.
+  const searchNumber = useRef(0)
+
   const cleanQuery = query.trim()
   const isTagQuery = cleanQuery.startsWith('#')
   const activeTag = isTagQuery ? normalizeTag(cleanQuery) : ''
@@ -67,6 +70,7 @@ export default function useExploreGrid(query: string) {
   const runSearch = useMemo(
     () =>
       debounce(async (value: string) => {
+        const number = ++searchNumber.current
         const clean = value.trim()
         if (!clean || clean.startsWith('#')) {
           setResults({ users: [], hashtags: [], videos: [] })
@@ -75,12 +79,13 @@ export default function useExploreGrid(query: string) {
         }
 
         try {
-          setResults(await searchAll(clean))
+          const found = await searchAll(clean)
+          if (number === searchNumber.current) setResults(found)
         } catch (error) {
           console.error(error)
-          setResults({ users: [], hashtags: [], videos: [] })
+          if (number === searchNumber.current) setResults({ users: [], hashtags: [], videos: [] })
         } finally {
-          setIsSearchLoading(false)
+          if (number === searchNumber.current) setIsSearchLoading(false)
         }
       }, 350),
     []

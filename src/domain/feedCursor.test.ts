@@ -5,7 +5,6 @@ import {
   encodeFeedCursor,
   nextFeedCursor,
   toChronoCursor,
-  toRpcCursor,
   type FeedCursor,
 } from './feedCursor'
 
@@ -106,17 +105,6 @@ describe('toChronoCursor', () => {
     // ts is a hard cast error inside the RPC.
     const cursor: FeedCursor = { v: 1, s: 'sess', p: 1, sc: '0', ts: '', id: 'abc', t: START }
     expect(toChronoCursor(cursor)).toBeNull()
-  })
-})
-
-describe('toRpcCursor', () => {
-  it('sends only the three fields get_feed reads', () => {
-    const cursor: FeedCursor = { v: 1, s: 'sess', p: 3, sc: '2.5', ts: START, id: 'abc', t: START }
-    expect(toRpcCursor(cursor)).toEqual({ s: 'sess', sc: '2.5', id: 'abc' })
-  })
-
-  it('maps a null cursor to null so the first page asks for no position', () => {
-    expect(toRpcCursor(null)).toBeNull()
   })
 })
 

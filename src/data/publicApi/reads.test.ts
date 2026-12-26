@@ -63,6 +63,22 @@ describe('public API routes', () => {
     expect((await (await reads.readPostComments(get('?limit=2'), context)).json()).next).toBeNull()
   })
 
+  it('searches, and pages videos by rank', async () => {
+    answer({ users: [], hashtags: [], videos: [] })
+    expect((await reads.readSearch(get('?q=cats'))).status).toBe(200)
+    expect(sentArgs()).toEqual({ p_query: 'cats' })
+
+    upstream.mockClear()
+    answer([{ id: ID, score: 12 }])
+    const page = await reads.readSearchVideos(get(`?q=cats&limit=1&cursor=20~${ID}`))
+    expect((await page.json()).next).toBe(`12~${ID}`)
+    expect(sentArgs()).toEqual({ p_query: 'cats', p_cursor: { sc: '20', id: ID }, p_limit: 1 })
+
+    for (const search of ['', '?q=a', '?q=Cats']) {
+      expect((await reads.readSearch(get(search))).status).toBe(400)
+    }
+  })
+
   it('looks a handle up by name or by id, never both', async () => {
     answer([{ user_id: ID, handle: 'a.b' }])
     await reads.readHandles(get('?name=a.b'))

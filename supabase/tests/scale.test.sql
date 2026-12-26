@@ -1,4 +1,4 @@
--- Behaviour of 0016 to 0018. Any failure raises and stops the run.
+-- Behaviour of 0016 to 0020. Any failure raises and stops the run.
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
 
@@ -166,6 +166,85 @@ begin
     select pg_temp.uid(32), pg_temp.pid(50), 'seed ' || g from generate_series(1, 100) g;
 end $$;
 
+-- 0019 ----------------------------------------------------------------------
+
+-- One post's score, with nothing but its age and skip rate changing.
+create function pg_temp.score(p_likes int, p_hours float8, p_skip real default 0) returns float8 language sql as $$
+    select public.feed_rank_score(p_likes, 5, 5, 5, 5, 100, 0.5, 5000, p_skip, p_hours, 0, 0, false, false, 0, null)
+$$;
+
+do $$
+declare h float8; before float8;
+begin
+    foreach h in array array[0, 1, 5.9, 6, 12, 24, 30] loop
+        before := (pg_temp.score(20, 0) - 1.5) * exp(-0.045 * h) + case when h < 6 then 1.5 else 0 end - 8 * 0.1;
+        perform pg_temp.check(abs(pg_temp.score(20, h, 0.1) - before) < 1e-6, 'unchanged at ' || h || ' hours');
+    end loop;
+    perform pg_temp.check((select bool_and(s <= prev) from (
+        select pg_temp.score(20, g) s, lag(pg_temp.score(20, g)) over (order by g) prev
+          from generate_series(6, 200000, 97) g) x), 'a post never gains from getting older, for 20 years');
+    perform pg_temp.check(pg_temp.score(60, 24 * 100) > pg_temp.score(10, 24 * 100) + 0.1,
+                          'after 100 days the better post still ranks higher');
+    perform pg_temp.check(pg_temp.score(20, 24) > pg_temp.score(20, 24 * 3), 'newer still wins between equals');
+end $$;
+
+-- Old scores are taken up again, and deleted posts do not hold up the queue.
+do $$
+begin
+    update public.post_scores set computed_at = now() - interval '10 days', quality_score = 99;
+    update public.post_scores set computed_at = now() - interval '1 hour', quality_score = 77 where post_id = pg_temp.pid(60);
+    update public.posts set deleted_at = now() where id = pg_temp.pid(61);
+    perform public.refresh_post_scores('0 seconds');
+    perform pg_temp.check(not exists (select 1 from public.post_scores s join public.posts p on p.id = s.post_id
+                                       where p.deleted_at is null and s.quality_score = 99), 'old scores are recomputed');
+    perform pg_temp.check((select quality_score = 77 from public.post_scores where post_id = pg_temp.pid(60)),
+                          'a recent score is left alone');
+end $$;
+
+-- 0020 ----------------------------------------------------------------------
+
+-- The definition from 0003, wildcards aside: read everything, then sort.
+create function pg_temp.naive_search(p_query text, p_viewer uuid) returns uuid[] language sql as $$
+    select coalesce(array_agg(p.id order by p.like_count + p.comment_count * 2 + p.repost_count * 3 desc, p.id desc), '{}')
+      from public.posts p join public.profiles pr on pr.user_id = p.user_id
+     where p.deleted_at is null
+       and (strpos(lower(p.text), lower(p_query)) > 0 or strpos(lower(pr.name), lower(p_query)) > 0)
+       and not exists (select 1 from public.blocks b where (b.blocker_id = p_viewer and b.blocked_id = p.user_id)
+                                                        or (b.blocked_id = p_viewer and b.blocker_id = p.user_id))
+$$;
+create function pg_temp.paged_search(p_query text, p_limit int) returns uuid[] language plpgsql as $$
+declare v uuid[] := '{}'; r record; c jsonb; n int;
+begin
+    loop
+        n := 0;
+        for r in select id, score from public.search_videos(p_query, c, p_limit) loop
+            n := n + 1; v := v || r.id; c := jsonb_build_object('sc', r.score::text, 'id', r.id);
+        end loop;
+        exit when n < p_limit;
+    end loop;
+    return v;
+end $$;
+
+do $$
+declare q text;
+begin
+    perform pg_temp.act_as(null);
+    update public.posts set text = '100% back\slash snake_case' where id = pg_temp.pid(5);
+    insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid(2), pg_temp.uid(3)), (pg_temp.uid(4), pg_temp.uid(2)) on conflict do nothing;
+
+    foreach q in array array['tag3', 'POST 1', 'user 4', 'user', 'os', '100%', '\s', 'e_c', '__', '%%', 'nothing here'] loop
+        perform pg_temp.act_as(null);
+        perform pg_temp.check(pg_temp.paged_search(q, 7) = pg_temp.naive_search(q, null), 'signed-out search for ' || q);
+        perform pg_temp.act_as(2);
+        perform pg_temp.check(pg_temp.paged_search(q, 7) = pg_temp.naive_search(q, pg_temp.uid(2)), 'signed-in search for ' || q);
+    end loop;
+    perform pg_temp.check(not exists (select 1 from public.search_videos('user 3', null, 48) where user_id = pg_temp.uid(3)),
+                          'a blocked account is not found');
+    perform pg_temp.act_as(null);
+    perform pg_temp.check((select count(*) from public.search_users('__', 30)) = 0, 'wildcards do not match every account');
+    perform pg_temp.check((public.search_top('user')->'videos') is not null, 'search_top answers');
+end $$;
+
 -- Who may call what ----------------------------------------------------------
 
 do $$
@@ -173,7 +252,7 @@ declare f text; t text;
 begin
     foreach f in array array['fold_view_events(integer)', 'rebuild_view_totals()', 'build_public_feed()',
                              'log_view_event()', 'enforce_write_limit()', 'reconcile_counters()',
-                             'refresh_post_scores(interval)', 'rate_limit_take(text, integer, interval)'] loop
+                             'refresh_post_scores(interval)', 'like_contains(text)', 'rate_limit_take(text, integer, interval)'] loop
         perform pg_temp.check(not has_function_privilege('anon', 'public.' || f, 'execute')
                           and not has_function_privilege('authenticated', 'public.' || f, 'execute'),
                           f || ' is not callable by clients');

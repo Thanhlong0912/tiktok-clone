@@ -39,6 +39,39 @@ export function parseKeyset(raw: string | null): KeysetCursor | 'first' | null {
   return { ts, id: uuid }
 }
 
+/** Search results are ranked, so their cursor is the last row's rank and id. */
+export interface RankCursor {
+  sc: string
+  id: string
+}
+
+export const formatRank = (cursor: RankCursor): string => `${cursor.sc}~${cursor.id}`
+
+export function parseRank(raw: string | null): RankCursor | 'first' | null {
+  if (raw === null) return 'first'
+
+  const [sc, id, ...rest] = raw.split('~')
+  const uuid = parseUuid(id)
+  return rest.length === 0 && uuid && /^\d{1,12}$/.test(sc) ? { sc, id: uuid } : null
+}
+
+export const MIN_SEARCH_LENGTH = 2
+const MAX_SEARCH_LENGTH = 80
+
+/**
+ * Search ignores case, so "Cats", " cats" and "cats" are one question and get
+ * one cache entry. null: too short to search for.
+ */
+export function formatSearch(raw: string): string | null {
+  const query = raw.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()
+    .slice(0, MAX_SEARCH_LENGTH).trim()
+  return query.length >= MIN_SEARCH_LENGTH ? query : null
+}
+
+/** Only a query already in that form. */
+export const parseSearch = (raw: string | null): string | null =>
+  raw !== null && formatSearch(raw) === raw ? raw : null
+
 /** "<snapshot>:<position>", as get_public_feed hands it out. */
 export function parseFeedCursor(raw: string | null): string | 'first' | null {
   if (raw === null) return 'first'

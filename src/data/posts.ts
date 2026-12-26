@@ -1,8 +1,8 @@
 import { supabase } from './supabase'
-import { toChronoCursor, toRpcCursor, type FeedCursor } from '@/domain/feedCursor'
+import { toChronoCursor, type FeedCursor } from '@/domain/feedCursor'
 import type { PostWithProfile } from '@/domain/post'
 import { formatKeyset } from '@/domain/publicQuery'
-import { isSignedOut, missingAsNull, publicGet, PublicApiError } from './publicApi/client'
+import { isSignedOut, missingAsNull, publicGet } from './publicApi/client'
 
 /**
  * Posts: every read that returns feed_post rows, and the writes to `posts`.
@@ -88,19 +88,13 @@ export type FeedKind = 'for-you' | 'following'
 // remembers this for signed-in viewers, in feed_seen.
 const publicCursors = new Map<string, string | null>()
 
-/** null: the public feed is not there yet, because migration 0017 has not run. */
-async function fetchPublicFeed(session: string, limit: number): Promise<PostWithProfile[] | null> {
+async function fetchPublicFeed(session: string, limit: number): Promise<PostWithProfile[]> {
   const cursor = publicCursors.get(session)
   if (cursor === null) return []
 
-  try {
-    const { data, next } = await publicGet<FeedPostRow[]>('feed', { cursor, limit })
-    publicCursors.set(session, next)
-    return toPosts(data)
-  } catch (error) {
-    if (error instanceof PublicApiError && error.status === 501) return null
-    throw error
-  }
+  const { data, next } = await publicGet<FeedPostRow[]>('feed', { cursor, limit })
+  publicCursors.set(session, next)
+  return toPosts(data)
 }
 
 export async function fetchFeed(
@@ -121,13 +115,13 @@ export async function fetchFeed(
     return toPosts(data)
   }
 
-  if (await isSignedOut()) {
-    const posts = await fetchPublicFeed(session, limit)
-    if (posts) return posts
-  }
+  if (await isSignedOut()) return fetchPublicFeed(session, limit)
 
   const { data, error } = await supabase.rpc('get_feed', {
-    p_cursor: toRpcCursor(cursor),
+    // No cursor: the server knows from feed_seen what this session was given. A
+    // score cursor on top of that lost posts. get_feed holds an author's third
+    // post back for a later page, where its score is above the cursor.
+    p_cursor: null,
     p_limit: limit,
     p_session: session,
   })
