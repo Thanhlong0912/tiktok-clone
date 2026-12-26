@@ -1,4 +1,5 @@
 import type { AccountPreview } from '@/domain/profile'
+import { isSignedOut, publicGet } from './publicApi/client'
 import { supabase } from './supabase'
 import { getViewerId } from './viewer'
 
@@ -12,9 +13,9 @@ export interface TrendingHashtag {
 }
 
 export async function fetchTrendingHashtags(limit = 20): Promise<TrendingHashtag[]> {
-  const { data, error } = await supabase.rpc('get_trending_hashtags', { p_limit: limit })
-  if (error) throw error
-  return (data as TrendingHashtag[]) ?? []
+  // The same for everybody, signed in or not.
+  const { data } = await publicGet<TrendingHashtag[]>('trending/hashtags', { limit })
+  return data
 }
 
 export interface TrendingCreator {
@@ -30,6 +31,10 @@ export interface TrendingCreator {
 }
 
 export async function fetchTrendingCreators(limit = 10): Promise<TrendingCreator[]> {
+  if (await isSignedOut()) {
+    return (await publicGet<TrendingCreator[]>('trending/creators', { limit })).data
+  }
+
   const { data, error } = await supabase.rpc('get_trending_creators', { p_limit: limit })
   if (error) throw error
   return (data as TrendingCreator[]) ?? []

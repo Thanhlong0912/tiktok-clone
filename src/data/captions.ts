@@ -1,3 +1,4 @@
+import { isSignedOut, publicGet } from './publicApi/client'
 import { supabase } from './supabase'
 import { createBucketUrl } from './storage/mediaUrl'
 
@@ -23,12 +24,7 @@ export interface PostCaption {
 /** A cached empty array is a real answer ("this post has none"), not a miss. */
 const captionsByPost = new Map<string, PostCaption[]>()
 
-export async function fetchPostCaptions(postId: string): Promise<PostCaption[]> {
-  const cached = captionsByPost.get(postId)
-  if (cached) {
-    return cached
-  }
-
+async function readCaptions(postId: string): Promise<PostCaption[]> {
   const { data, error } = await supabase
     .from('post_captions')
     .select('lang, label, storage_key')
@@ -36,8 +32,18 @@ export async function fetchPostCaptions(postId: string): Promise<PostCaption[]> 
     .order('lang', { ascending: true })
 
   if (error) throw error
+  return (data as PostCaption[]) ?? []
+}
 
-  const captions = (data as PostCaption[]) ?? []
+export async function fetchPostCaptions(postId: string): Promise<PostCaption[]> {
+  const cached = captionsByPost.get(postId)
+  if (cached) {
+    return cached
+  }
+
+  const captions = (await isSignedOut())
+    ? (await publicGet<PostCaption[]>(`posts/${postId}/captions`)).data
+    : await readCaptions(postId)
   captionsByPost.set(postId, captions)
   return captions
 }

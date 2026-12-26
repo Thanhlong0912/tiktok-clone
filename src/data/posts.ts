@@ -1,6 +1,8 @@
 import { supabase } from './supabase'
 import { toChronoCursor, toRpcCursor, type FeedCursor } from '@/domain/feedCursor'
 import type { PostWithProfile } from '@/domain/post'
+import { formatKeyset } from '@/domain/publicQuery'
+import { isSignedOut, missingAsNull, publicGet, PublicApiError } from './publicApi/client'
 
 /**
  * Posts: every read that returns feed_post rows, and the writes to `posts`.
@@ -82,6 +84,25 @@ export const toPosts = (data: unknown): PostWithProfile[] =>
 
 export type FeedKind = 'for-you' | 'following'
 
+// Where each signed-out feed session has got to in the public feed. The server
+// remembers this for signed-in viewers, in feed_seen.
+const publicCursors = new Map<string, string | null>()
+
+/** null: the public feed is not there yet, because migration 0017 has not run. */
+async function fetchPublicFeed(session: string, limit: number): Promise<PostWithProfile[] | null> {
+  const cursor = publicCursors.get(session)
+  if (cursor === null) return []
+
+  try {
+    const { data, next } = await publicGet<FeedPostRow[]>('feed', { cursor, limit })
+    publicCursors.set(session, next)
+    return toPosts(data)
+  } catch (error) {
+    if (error instanceof PublicApiError && error.status === 501) return null
+    throw error
+  }
+}
+
 export async function fetchFeed(
   kind: FeedKind,
   cursor: FeedCursor | null,
@@ -100,6 +121,11 @@ export async function fetchFeed(
     return toPosts(data)
   }
 
+  if (await isSignedOut()) {
+    const posts = await fetchPublicFeed(session, limit)
+    if (posts) return posts
+  }
+
   const { data, error } = await supabase.rpc('get_feed', {
     p_cursor: toRpcCursor(cursor),
     p_limit: limit,
@@ -110,6 +136,11 @@ export async function fetchFeed(
 }
 
 export async function fetchPost(postId: string): Promise<PostWithProfile | null> {
+  if (await isSignedOut()) {
+    const row = await publicGet<FeedPostRow>(`posts/${postId}`).then(({ data }) => data, missingAsNull)
+    return row && toPostWithProfile(row)
+  }
+
   const { data, error } = await supabase.rpc('get_post', { p_post_id: postId })
   if (error) throw error
 
@@ -169,6 +200,17 @@ export async function fetchUserPosts(
   cursor: { ts: string; id: string } | null,
   limit = 24
 ): Promise<PostWithProfile[]> {
+  // Saved posts are private, so signed out there are none.
+  if (await isSignedOut()) {
+    if (tab === 'saved') return []
+    const { data } = await publicGet(`users/${userId}/posts`, {
+      tab,
+      cursor: cursor && formatKeyset(cursor),
+      limit,
+    })
+    return toPosts(data)
+  }
+
   const { data, error } = await supabase.rpc('get_user_posts', {
     p_user_id: userId,
     p_tab: tab,
@@ -184,6 +226,14 @@ export async function fetchPostsByHashtag(
   cursor: { ts: string; id: string } | null,
   limit = 24
 ): Promise<PostWithProfile[]> {
+  if (await isSignedOut()) {
+    const { data } = await publicGet(`hashtags/${encodeURIComponent(tag)}/posts`, {
+      cursor: cursor && formatKeyset(cursor),
+      limit,
+    })
+    return toPosts(data)
+  }
+
   const { data, error } = await supabase.rpc('get_posts_by_hashtag', {
     p_tag: tag,
     p_cursor: cursor,

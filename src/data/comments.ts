@@ -1,3 +1,5 @@
+import { formatKeyset } from '@/domain/publicQuery'
+import { isSignedOut, publicGet } from './publicApi/client'
 import { supabase } from './supabase'
 import type { CommentCursor, CommentNode } from '@/domain/commentThread'
 
@@ -74,6 +76,14 @@ export async function fetchPostComments(
   cursor: CommentCursor | null = null,
   limit = COMMENT_PAGE_SIZE
 ): Promise<CommentNode[]> {
+  if (await isSignedOut()) {
+    const { data } = await publicGet(`posts/${postId}/comments`, {
+      cursor: cursor && formatKeyset(cursor),
+      limit,
+    })
+    return mapRows(data)
+  }
+
   const { data, error } = await supabase.rpc('get_post_comments', {
     p_post_id: postId,
     p_cursor: cursor,
@@ -89,6 +99,14 @@ export async function fetchCommentReplies(
   cursor: CommentCursor | null = null,
   limit = REPLY_PAGE_SIZE
 ): Promise<CommentNode[]> {
+  if (await isSignedOut()) {
+    const { data } = await publicGet(`comments/${parentId}/replies`, {
+      cursor: cursor && formatKeyset(cursor),
+      limit,
+    })
+    return mapRows(data)
+  }
+
   const { data, error } = await supabase.rpc('get_comment_replies', {
     p_parent_id: parentId,
     p_cursor: cursor,

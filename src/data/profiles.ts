@@ -1,7 +1,12 @@
 import type { AccountPreview, ProfileSummary } from '@/domain/profile'
+import { isSignedOut, missingAsNull, publicGet } from './publicApi/client'
 import { supabase } from './supabase'
 
 export async function fetchProfile(userId: string): Promise<ProfileSummary | null> {
+  if (await isSignedOut()) {
+    return publicGet<ProfileSummary>(`users/${userId}`).then(({ data }) => data, missingAsNull)
+  }
+
   const { data, error } = await supabase.rpc('get_profile', { p_user_id: userId })
   if (error) throw error
 
