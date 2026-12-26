@@ -1,6 +1,6 @@
 'use client'
 
-import moment from 'moment'
+import { timeAgo } from '@/app/utils/timeAgo'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { AiFillHeart, AiOutlineRetweet } from 'react-icons/ai'
@@ -234,7 +234,7 @@ export default function ActivityPage() {
                       {item.preview ? (
                         <p className="mt-0.5 truncate text-[14px] text-ink">“{item.preview}”</p>
                       ) : null}
-                      <p className="mt-0.5 text-[13px] text-ink-soft">{moment(item.created_at).fromNow()}</p>
+                      <p className="mt-0.5 text-[13px] text-ink-soft">{timeAgo(item.created_at)}</p>
                     </div>
 
                     {item.post_poster_key ? (

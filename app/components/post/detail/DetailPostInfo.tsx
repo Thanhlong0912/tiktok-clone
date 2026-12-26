@@ -1,4 +1,4 @@
-import moment from 'moment'
+import { timeAgo } from '@/app/utils/timeAgo'
 import Link from 'next/link'
 import { ImMusic } from 'react-icons/im'
 import { createBucketUrl } from '@/app/hooks/useCreateBucketUrl'
@@ -68,7 +68,7 @@ const DetailPostInfo = ({
     <div className="pointer-events-auto mt-2 flex w-fit min-w-0 max-w-full items-center gap-2 text-[13px] text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] lg:text-[14px]">
       <ImMusic size={13} className="shrink-0" />
       <span className="truncate">original sound - {post.profile.name}</span>
-      <span className="shrink-0 text-white/60">· {moment(post.created_at).fromNow()}</span>
+      <span className="shrink-0 text-white/60">· {timeAgo(post.created_at)}</span>
     </div>
   </div>
 )

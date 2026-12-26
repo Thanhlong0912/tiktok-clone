@@ -2,6 +2,9 @@ import type { AwsCredentialIdentity } from '@aws-sdk/types'
 import { buildPublicUrl } from './publicUrl'
 import type { StorageAdapter, UploadOptions } from './types'
 
+// Every upload gets a new random key, so what a key points at never changes.
+// Without this the files were served as no-cache and revalidated on every view.
+const IMMUTABLE = 'public, max-age=31536000, immutable'
 const PART_SIZE = 8 * 1024 * 1024
 const QUEUE_SIZE = 4
 const DELETE_BATCH_LIMIT = 1000
@@ -100,6 +103,7 @@ export const createS3Adapter = (options: S3AdapterOptions): StorageAdapter => {
                     Key: key,
                     Body: file,
                     ContentType: file.type || undefined,
+                    CacheControl: IMMUTABLE,
                 },
                 partSize: PART_SIZE,
                 queueSize: QUEUE_SIZE,

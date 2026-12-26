@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import moment from 'moment'
+import { timeAgo } from '@/app/utils/timeAgo'
 import { AiFillHeart, AiOutlineHeart } from 'react-icons/ai'
 import { BiLoaderCircle } from 'react-icons/bi'
 import { BsTrash3 } from 'react-icons/bs'
@@ -91,7 +91,7 @@ const SingleComment = ({
         />
 
         <div className="mt-2 flex items-center gap-4 text-[13px] font-semibold text-ink-soft lg:text-[14px]">
-          <span>{moment(comment.created_at).fromNow()}</span>
+          <span>{timeAgo(comment.created_at)}</span>
 
           {!isReply && onReply ? (
             <button onClick={() => onReply(comment)} className="hover:text-ink">
