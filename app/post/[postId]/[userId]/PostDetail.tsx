@@ -22,6 +22,7 @@ import {
   subscribeToVideoCaptionsPreference,
 } from '@/app/utils/videoCaptionsPreference'
 import { usePostStore } from '@/app/stores/post'
+import type { EngagementState } from '@/app/utils/engagement'
 import { PostPageTypes } from '@/app/types'
 import {
   getVideoAutoScrollEnabled,
@@ -110,7 +111,15 @@ const Post = ({ params }: PostPageTypes) => {
   const [shouldOpenCommentsMode, setShouldOpenCommentsMode] = useState<boolean>(false)
   const [detailSource, setDetailSource] = useState<'home' | 'profile'>('home')
 
-  const engagement = usePostEngagement(postById)
+  const patchPost = usePostStore((state) => state.patchPost)
+  const openPostId = postById?.id
+  const patchOpenPost = useCallback(
+    (patch: Partial<EngagementState>) => {
+      if (openPostId) patchPost(openPostId, patch)
+    },
+    [openPostId, patchPost]
+  )
+  const engagement = usePostEngagement(postById, patchOpenPost)
 
   const readDetailSource = useCallback((value: string) => {
     setDetailSource(value === 'profile' ? 'profile' : 'home')

@@ -20,7 +20,7 @@ const useCreatePost = async (
     extras?: CreatePostExtras
 ) => {
     const uploadedFileIds: string[] = []
-    let isPostCreated = false
+    let canRemoveMedia = true
     let postId = ''
     let captionsAttached = true
 
@@ -81,7 +81,7 @@ const useCreatePost = async (
 
         // .select() so the caption row below can reference the new post; the
         // insert is otherwise unchanged.
-        const { data: created, error } = await supabase
+        const { data: created, error, status } = await supabase
             .from('posts')
             .insert({
                 user_id: userId,
@@ -95,13 +95,31 @@ const useCreatePost = async (
             .select('id')
             .single()
 
-        if (error) throw error
+        // A 4xx is the server refusing the post, so its media can go.
+        if (error && status >= 400 && status < 500) throw error
 
-        // Past this line the post is live and its media MUST NOT be swept up by
-        // the rollback below -- that would leave a row pointing at deleted
-        // objects, which is worse than any failure after this point.
-        isPostCreated = true
-        postId = created?.id ?? ''
+        // Past this line the post is live, or may be, and its media MUST NOT be
+        // swept up by the rollback below -- that would leave a row pointing at
+        // deleted objects. Files nobody ends up referencing are found later by
+        // scripts/media/orphans.ts.
+        canRemoveMedia = false
+
+        if (error) {
+            // No answer does not mean no post: the row may have been committed
+            // before the connection dropped. The media key is unique to this
+            // attempt, so it says whether that happened.
+            const { data: existing } = await supabase
+                .from('posts')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('video_url', mediaValue)
+                .maybeSingle()
+
+            if (!existing) throw error
+            postId = existing.id
+        } else {
+            postId = created?.id ?? ''
+        }
 
         if (captionsKey && postId) {
             const { error: captionsError } = await supabase.from('post_captions').insert({
@@ -122,7 +140,7 @@ const useCreatePost = async (
             }
         }
     } catch (error) {
-        if (!isPostCreated) {
+        if (canRemoveMedia) {
             await storage.remove(uploadedFileIds).catch(() => {})
         }
         throw error

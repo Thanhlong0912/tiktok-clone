@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { fetchFeed, fetchPost, fetchUserPosts, type FeedKind } from '../utils/feed';
+import { fetchFeed, fetchPost, fetchUserPosts, fetchViewerState, type FeedKind } from '../utils/feed';
 import {
     createFeedSession,
     nextFeedCursor,
     type FeedCursor,
 } from '../utils/feedCursor';
 import { PostWithProfile } from '../types';
-import { patchPostInList } from '../utils/engagement';
+import { patchPostInList, setAuthorFollowInList } from '../utils/engagement';
 
 /**
  * Feed state.
@@ -46,7 +46,14 @@ interface PostStore {
     retryLoadMore: () => Promise<void>;
     refreshFeed: () => Promise<void>;
     removePost: (postId: string) => void;
+    /**
+     * The same post can be in the feed, on a profile grid and open at once.
+     * Every change goes through here so that no copy is left behind.
+     */
     patchPost: (postId: string, patch: Partial<PostWithProfile>) => void;
+    setAuthorFollowed: (authorId: string, isFollowing: boolean) => void;
+    /** Whose likes and follows the loaded posts carry. null is signed out. */
+    setViewer: (viewerId: string | null) => void;
 
     setPostsByUser: (userId: string) => Promise<void>;
     /** postsByUser is one shared slot; clear it when switching profiles. */
@@ -67,6 +74,16 @@ let inFlight: Promise<void> | null = null
 let feedGeneration = 0
 let userPostsRequest = 0
 let postByIdRequest = 0
+
+// undefined until the stored session has been read. Requests made before that
+// already carry that session, so the first announcement changes nothing.
+let viewer: string | null | undefined
+let viewerGeneration = 0
+// Taps made while a new viewer's state is loading. They are newer than it.
+let tapsWhileLoading: {
+    posts: Map<string, Partial<PostWithProfile>>
+    authors: Map<string, boolean>
+} | null = null
 
 const resetPaging = () => {
     feedGeneration += 1
@@ -190,13 +207,113 @@ export const usePostStore = create<PostStore>()(
         },
 
         patchPost: (postId: string, patch: Partial<PostWithProfile>) => {
-            set({ allPosts: patchPostInList(get().allPosts, postId, patch) })
+            const { allPosts, postsByUser, postById } = get()
+            const isOpen = postById?.id === postId
+            const authorId = (isOpen
+                ? postById
+                : allPosts.concat(postsByUser).find((post) => post.id === postId)
+            )?.user_id
+
+            tapsWhileLoading?.posts.set(postId, { ...tapsWhileLoading.posts.get(postId), ...patch })
+            set({
+                allPosts: patchPostInList(allPosts, postId, patch),
+                postsByUser: patchPostInList(postsByUser, postId, patch),
+                postById: isOpen ? { ...postById, ...patch } : postById,
+            })
+
+            if (patch.is_following !== undefined && authorId) {
+                get().setAuthorFollowed(authorId, patch.is_following)
+            }
+        },
+
+        setAuthorFollowed: (authorId: string, isFollowing: boolean) => {
+            const { allPosts, postsByUser, postById } = get()
+
+            tapsWhileLoading?.authors.set(authorId, isFollowing)
+            set({
+                allPosts: setAuthorFollowInList(allPosts, authorId, isFollowing),
+                postsByUser: setAuthorFollowInList(postsByUser, authorId, isFollowing),
+                postById: postById && setAuthorFollowInList([postById], authorId, isFollowing)[0],
+            })
+        },
+
+        setViewer: (viewerId: string | null) => {
+            if (viewerId === viewer) return
+            const isFirst = viewer === undefined
+            viewer = viewerId
+            if (isFirst) return
+
+            const generation = ++viewerGeneration
+            const taps = { posts: new Map(), authors: new Map() }
+            tapsWhileLoading = null
+
+            const updateAll = (update: (post: PostWithProfile) => PostWithProfile) => {
+                const { allPosts, postsByUser, postById } = get()
+                set({
+                    allPosts: allPosts.map(update),
+                    postsByUser: postsByUser.map(update),
+                    postById: postById && update(postById),
+                })
+            }
+
+            updateAll((post) => ({
+                ...post,
+                is_liked: false,
+                is_saved: false,
+                is_reposted: false,
+                is_following: false,
+            }))
+
+            // A feed that belongs to the previous viewer starts over; one that
+            // is merely on screen keeps its place and is brought up to date.
+            if (get().feedKind === 'following' || get().isFeedLoading) {
+                if (!viewerId) set({ feedKind: 'for-you' })
+                void get().refreshFeed()
+            } else if (get().isPageLoading) {
+                feedGeneration += 1
+                inFlight = null
+                set({ isPageLoading: false })
+                void get().loadMorePosts()
+            }
+
+            const { allPosts, postsByUser, postById } = get()
+            const posts = allPosts.concat(postsByUser, postById ?? [])
+            if (!viewerId || posts.length < 1) return
+
+            tapsWhileLoading = taps
+            const unique = (ids: string[]) => Array.from(new Set(ids))
+
+            fetchViewerState(
+                viewerId,
+                unique(posts.map((post) => post.id)),
+                unique(posts.map((post) => post.user_id))
+            )
+                .then(({ engagement, followedIds }) => {
+                    if (generation !== viewerGeneration) return
+                    const requested = new Set(posts.map((post) => post.id))
+
+                    updateAll((post) => requested.has(post.id) ? {
+                        ...post,
+                        ...engagement.get(post.id),
+                        is_following: followedIds.has(post.user_id),
+                        ...taps.posts.get(post.id),
+                        ...(taps.authors.has(post.user_id)
+                            ? { is_following: taps.authors.get(post.user_id) }
+                            : {}),
+                    } : post)
+                })
+                .catch((error) => console.error(error))
+                .finally(() => {
+                    if (generation === viewerGeneration) tapsWhileLoading = null
+                })
         },
 
         setPostsByUser: async (userId: string) => {
             const request = ++userPostsRequest
+            const askedAs = viewerGeneration
             const result = await fetchUserPosts(userId, 'posts', null)
             if (request !== userPostsRequest) return
+            if (askedAs !== viewerGeneration) return get().setPostsByUser(userId)
             set({ postsByUser: result });
         },
 
@@ -207,6 +324,7 @@ export const usePostStore = create<PostStore>()(
             // else is cleared: without this the previous post stayed on screen
             // while the new one loaded.
             const request = ++postByIdRequest
+            const askedAs = viewerGeneration
             const local =
                 get().allPosts.filter((post) => post.id === postId)[0] ??
                 get().postsByUser.filter((post) => post.id === postId)[0] ??
@@ -217,6 +335,7 @@ export const usePostStore = create<PostStore>()(
             try {
                 const result = await fetchPost(postId)
                 if (request !== postByIdRequest) return
+                if (askedAs !== viewerGeneration) return get().setPostById(postId)
                 set({
                     postById: result,
                     postByIdStatus: result ? 'ready' : 'missing',
