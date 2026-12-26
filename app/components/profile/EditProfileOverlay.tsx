@@ -114,6 +114,11 @@ const EditProfileOverlay = () => {
         }
     }, [userHandle, originalHandle])
 
+    useEffect(() => {
+        if (!uploadedImage) return
+        return () => URL.revokeObjectURL(uploadedImage)
+    }, [uploadedImage])
+
     const getUploadedImage = (event: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = event.target.files && event.target.files[0];
 

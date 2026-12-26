@@ -17,6 +17,7 @@ import {
   setVideoAutoScrollEnabled,
   subscribeToVideoAutoScrollPreference,
 } from "./utils/videoAutoScrollPreference"
+import { getHandles } from "./utils/handleLookup"
 import { getVideoSoundEnabled, setVideoSoundEnabled } from "./utils/videoSoundPreference"
 
 export default function Home() {
@@ -65,6 +66,12 @@ export default function Home() {
   const mobileFeedTab: MobileFeedTab = feedKind === 'following' ? 'following' : 'for-you'
 
   useEffect(() => { void setAllPosts() }, [setAllPosts])
+
+  // One query per page of authors. Cards mount one at a time while scrolling,
+  // so leaving this to them cost a query per card.
+  useEffect(() => {
+    void getHandles(usePostStore.getState().allPosts.map((post) => post.profile.user_id))
+  }, [displayedPosts.length])
 
   // The comments panel is feed-scoped state living in a store that outlives the
   // route, so drop it on the way out -- otherwise coming back from a profile or
@@ -288,10 +295,6 @@ export default function Home() {
     setIsFeedAtTop(container.scrollTop <= 2)
     setIsFeedAtEnd(remaining <= 2)
 
-    if (!shouldVirtualize) {
-      return
-    }
-
     const height = mobileViewportHeight || container.clientHeight
     if (!height) {
       return
@@ -299,7 +302,7 @@ export default function Home() {
 
     const nextIndex = Math.round(container.scrollTop / height)
     setMobileVisibleIndex((prev) => (prev === nextIndex ? prev : nextIndex))
-  }, [loadMorePosts, mobileViewportHeight, shouldVirtualize])
+  }, [loadMorePosts, mobileViewportHeight])
 
   const handleAutoScrollChange = useCallback((enabled: boolean) => {
     isAutoScrollEnabledRef.current = enabled
@@ -423,6 +426,7 @@ export default function Home() {
                       post={post}
                       key={post.id}
                       feedIndex={index}
+                      isUpNext={index === mobileVisibleIndex + 1}
                       isAutoScrollEnabled={isAutoScrollEnabled}
                       onVideoEnded={handleVideoEnded}
                       onAutoScrollChange={handleAutoScrollChange}

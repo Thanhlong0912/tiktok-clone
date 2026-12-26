@@ -26,6 +26,8 @@ type ImageSlideshowProps = {
   slideDurationMs?: number
   showControls?: boolean
   showDots?: boolean
+  /** For grids: images load when scrolled near, music when it is first played. */
+  lazy?: boolean
   onCycleComplete?: () => void
   /** Shows this slide whenever it changes, for parents with their own
    *  navigation (the upload preview). Autoplay still advances from it. */
@@ -50,6 +52,7 @@ const ImageSlideshow = ({
   slideDurationMs = IMAGE_SLIDE_DURATION_MS,
   showControls = true,
   showDots = true,
+  lazy = false,
   onCycleComplete,
   activeIndex: requestedIndex,
   onActiveIndexChange,
@@ -177,13 +180,15 @@ const ImageSlideshow = ({
   return (
     <div className={`relative h-full w-full overflow-hidden bg-black ${className}`}>
       <img
+        // Before src: React sets attributes in order, and src starts the load.
+        loading={lazy ? 'lazy' : undefined}
         src={slides[activeIndex]}
         alt={`${altPrefix} ${activeIndex + 1}`}
         className={`h-full w-full object-contain ${imageClassName}`}
       />
 
       {audioSrc ? (
-        <audio ref={audioRef} src={audioSrc} loop preload="auto" />
+        <audio ref={audioRef} src={audioSrc} loop preload={lazy && !autoPlay ? 'none' : 'auto'} />
       ) : null}
 
       {canNavigate && showControls ? (

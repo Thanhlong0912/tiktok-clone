@@ -1,4 +1,4 @@
-import { fetchTrendingCreators } from "../utils/feed"
+import { fetchSuggestedCreators } from "../utils/feed"
 
 /**
  * Suggested accounts. The old implementation selected the first five rows in
@@ -7,7 +7,7 @@ import { fetchTrendingCreators } from "../utils/feed"
  */
 const useGetRandomUsers = async () => {
     try {
-        const creators = await fetchTrendingCreators(5)
+        const creators = await fetchSuggestedCreators()
 
         return creators.map((creator) => ({
             id: creator.user_id,

@@ -5,7 +5,7 @@ import { AiFillHome, AiOutlineHome } from 'react-icons/ai'
 import { IoCompass, IoCompassOutline, IoAdd } from 'react-icons/io5'
 import { BiBell, BiSolidBell } from 'react-icons/bi'
 import { BsPersonFill, BsPerson } from 'react-icons/bs'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { useUser } from '../context/user'
 import { useGeneralStore } from '../stores/general'
 import { fetchUnreadNotificationCount } from '../utils/notifications'
@@ -173,4 +173,5 @@ const NavButton = ({
   </button>
 )
 
-export default MobileBottomNav
+// Rendered inside every page, so without memo each page state change redraws it.
+export default memo(MobileBottomNav)

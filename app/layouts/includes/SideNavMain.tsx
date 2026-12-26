@@ -4,7 +4,7 @@ import { useGeneralStore } from '@/app/stores/general'
 import { usePostStore } from '@/app/stores/post'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import useGetFollowing from '@/app/hooks/useGetFollowing'
 import { RandomUsers } from '@/app/types'
 import { AiFillHome, AiOutlineHome } from 'react-icons/ai'
@@ -189,4 +189,5 @@ const SideNavMain = () => {
   )
 }
 
-export default SideNavMain
+// Rendered inside every page, so without memo each page state change redraws it.
+export default memo(SideNavMain)

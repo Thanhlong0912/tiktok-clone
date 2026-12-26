@@ -37,6 +37,13 @@ const cache = new Map<string, string>()
 let pendingIds: Set<string> = new Set()
 let pendingBatch: Promise<void> | null = null
 
+// Ids already on their way. The feed asks for a whole page of authors, then
+// each card asks for its own as it mounts, often before the first answer.
+const inFlight = new Map<string, Promise<void>>()
+
+/** The handle if it is already known, so a card can draw it on first render. */
+export const peekHandle = (userId: string): string => cache.get(userId) ?? ''
+
 async function fetchBatch(ids: string[]): Promise<void> {
   if (ids.length < 1) return
 
@@ -74,20 +81,28 @@ export async function getHandles(userIds: string[]): Promise<Record<string, stri
   const missing = uniqueIds.filter((id) => !cache.has(id))
 
   if (missing.length > 0) {
-    missing.forEach((id) => pendingIds.add(id))
+    const unrequested = missing.filter((id) => !inFlight.has(id))
 
-    if (!pendingBatch) {
-      pendingBatch = new Promise<void>((resolve) => {
+    if (unrequested.length > 0) {
+      const batchPromise = (pendingBatch ??= new Promise<void>((resolve) => {
         queueMicrotask(() => {
           const batch = Array.from(pendingIds)
           pendingIds = new Set()
           pendingBatch = null
-          fetchBatch(batch).finally(resolve)
+          fetchBatch(batch).finally(() => {
+            batch.forEach((id) => inFlight.delete(id))
+            resolve()
+          })
         })
+      }))
+
+      unrequested.forEach((id) => {
+        pendingIds.add(id)
+        inFlight.set(id, batchPromise)
       })
     }
 
-    await pendingBatch
+    await Promise.all(missing.map((id) => inFlight.get(id)))
   }
 
   const result: Record<string, string> = {}

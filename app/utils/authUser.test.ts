@@ -1,6 +1,6 @@
-import { AuthRetryableFetchError, AuthSessionMissingError } from '@supabase/supabase-js'
+import { AuthRetryableFetchError, AuthSessionMissingError } from '@supabase/auth-js'
 import { describe, expect, it } from 'vitest'
-import { readAuthUser } from './authUser'
+import { readAuthUser, shouldCheckUser } from './authUser'
 
 const me = { id: 'me' }
 const auth = (user: unknown, session: unknown) =>
@@ -32,5 +32,31 @@ describe('readAuthUser', () => {
   it('returns null when offline with nothing stored', async () => {
     const session = { data: { session: null }, error: null }
     expect(await readAuthUser(auth(offline, session))).toBeNull()
+  })
+})
+
+describe('shouldCheckUser', () => {
+  const at = 1_000_000
+  const verified = { id: 'me', at }
+
+  it('leaves the first check to the provider', () => {
+    expect(shouldCheckUser('INITIAL_SESSION', 'me', null, at)).toBe(false)
+  })
+
+  it('does not check again each time the tab regains focus', () => {
+    expect(shouldCheckUser('SIGNED_IN', 'me', verified, at + 60_000)).toBe(false)
+  })
+
+  it('checks again once the last answer is five minutes old', () => {
+    expect(shouldCheckUser('SIGNED_IN', 'me', verified, at + 5 * 60_000)).toBe(true)
+  })
+
+  it.each([
+    ['another account signed in', 'SIGNED_IN', 'other', verified],
+    ['nobody was confirmed yet', 'SIGNED_IN', 'me', null],
+    ['signing out', 'SIGNED_OUT', undefined, verified],
+    ['the account changed', 'USER_UPDATED', 'me', verified],
+  ] as const)('checks when %s', (_name, event, id, last) => {
+    expect(shouldCheckUser(event, id, last, at + 1)).toBe(true)
   })
 })
