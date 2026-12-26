@@ -104,7 +104,7 @@ rclone copy supabase-prod:media r2-media --progress
 
 After the objects are in place, point the app at the new host by setting
 `NEXT_PUBLIC_MEDIA_BASE_URL` to the new public base url. Uploads still go to
-Supabase until `libs/storage/index.ts` is repointed as well.
+Supabase until `src/data/storage/index.ts` is repointed as well.
 
 ## Refresh post media
 
@@ -137,7 +137,7 @@ What one run does:
   catalogue, never repeating a clip back to back for the same creator.
 - Generates a poster per clip and uploads it to `image/poster-<name>.webp`,
   matching the frame time, max edge, and quality the browser upload path uses
-  (`app/utils/posterFrame.ts`). It samples several candidate frames and keeps
+  (`src/browser/posterFrame.ts`). It samples several candidate frames and keeps
   the one that encodes largest, which is what rejects motion-blurred covers.
 - Fills in `poster_key`, `duration_ms`, `width`, and `height`.
 - Rewrites captions from the topic each clip is tagged with in `VIDEO_TOPICS`,

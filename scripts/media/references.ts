@@ -1,4 +1,4 @@
-import { getPostStorageFileIds } from '@/app/utils/postMedia'
+import { getPostStorageFileIds } from '@/domain/postMedia'
 
 export type PostRow = { video_url: string | null; poster_key?: string | null }
 export type ProfileRow = { image: string | null }

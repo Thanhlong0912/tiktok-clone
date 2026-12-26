@@ -3,7 +3,7 @@
  *
  * There is no transcoding pipeline in this project -- raw mp4 in, raw mp4 out
  * -- and posters are normally captured in the browser at upload time
- * (app/utils/posterFrame.ts). Seeded posts never went through that path, so
+ * (src/browser/posterFrame.ts). Seeded posts never went through that path, so
  * this is the server-side equivalent: same frame time, same max edge, same
  * quality, so a seeded poster is indistinguishable from an uploaded one.
  */
@@ -14,7 +14,7 @@ import type { VideoAsset } from './refreshPlan'
 
 const run = promisify(execFile)
 
-// Matches POSTER_MAX_EDGE / POSTER_QUALITY in app/utils/posterFrame.ts. ffmpeg
+// Matches POSTER_MAX_EDGE / POSTER_QUALITY in src/browser/posterFrame.ts. ffmpeg
 // takes webp quality as 0-100 where the browser's toBlob takes 0-1.
 export const POSTER_MAX_EDGE = 720
 export const POSTER_QUALITY = 72
@@ -93,7 +93,7 @@ export const POSTER_CANDIDATE_FRACTIONS = [0.1, 0.25, 0.4, 0.55, 0.7]
  * One fixed frame is a coin flip: a clip that happens to be mid-pan or
  * mid-transition at that instant gets a smeared cover, and on Explore the
  * cover is the whole tile. The browser upload path sidesteps this by offering
- * the user several covers to choose between (app/upload/page.tsx); this is the
+ * the user several covers to choose between (src/features/upload/UploadPage.tsx); this is the
  * same idea with pickSharpest standing in for the human eye.
  */
 export const posterCandidateTimes = (durationMs: number): number[] => {

@@ -1,0 +1,356 @@
+import { useEffect, useRef, useState } from 'react'
+import { HiDotsHorizontal } from 'react-icons/hi'
+import { GoArrowUp } from 'react-icons/go'
+import {
+  MdChevronRight,
+  MdHd,
+  MdOutlineClosedCaption,
+  MdOutlineSpeed,
+  MdPictureInPictureAlt,
+} from 'react-icons/md'
+import AutoScrollToggle from './AutoScrollToggle'
+import ReasonSheet from './ReasonSheet'
+import { menuRowClassName, PostActions, QualityPanel, WhyThisContent } from './optionsMenuPanels'
+import type { CaptionsState } from './useCaptionTrack'
+import usePostActions from './usePostActions'
+import useRankingReasons from './useRankingReasons'
+import { showToast } from '@/browser/toast'
+import { REPORT_REASONS } from '@/domain/reports'
+import { useUser } from '@/state/session'
+import {
+  getVideoSpeed,
+  PLAYBACK_SPEEDS,
+  setVideoSpeed,
+  subscribeToVideoSpeed,
+  type PlaybackSpeed,
+} from '@/browser/videoSpeedPreference'
+import type { RankingPostFacts } from '@/domain/rankingExplain'
+
+type VideoOptionsMenuProps = {
+  isAutoScrollEnabled: boolean
+  onAutoScrollChange: (enabled: boolean) => void
+  /** When provided, the menu also offers Copy link, Not interested and Report. */
+  postId?: string
+  postUserId?: string
+  /** When provided, "Go to post" replaces "Copy link" below the auto-scroll toggle. */
+  onGoToPost?: () => void
+  /** Called after Not interested succeeds, so the feed can drop the card. */
+  onNotInterested?: (postId: string) => void
+  /** Image posts have no video element: Quality, Floating Player and Captions
+   *  are hidden for them, while Speed still drives the slideshow. */
+  mediaKind?: 'video' | 'image'
+  /** Source resolution, e.g. "1080P". Null hides the row -- posts uploaded
+   *  before width/height were captured have nothing to report. */
+  qualityLabel?: string | null
+  isFloatingPlayerSupported?: boolean
+  isFloatingPlayerActive?: boolean
+  onToggleFloatingPlayer?: () => void
+  captionsState?: CaptionsState
+  isCaptionsEnabled?: boolean
+  onCaptionsChange?: (enabled: boolean) => void
+  /** Lets the parent lazily load captions the first time the menu is opened. */
+  onOpenChange?: (isOpen: boolean) => void
+  /**
+   * The four ranking inputs that ride along on the post row. Supplying them
+   * turns on "Why this content?"; omitting them hides it, which is right for
+   * any surface that is not a ranked feed.
+   */
+  rankingFacts?: RankingPostFacts
+  className?: string
+  buttonClassName?: string
+  panelClassName?: string
+}
+
+const VideoOptionsMenu = ({
+  isAutoScrollEnabled,
+  onAutoScrollChange,
+  postId,
+  postUserId,
+  onGoToPost,
+  onNotInterested,
+  mediaKind = 'video',
+  qualityLabel = null,
+  isFloatingPlayerSupported = false,
+  isFloatingPlayerActive = false,
+  onToggleFloatingPlayer,
+  captionsState = 'unknown',
+  isCaptionsEnabled = false,
+  onCaptionsChange,
+  onOpenChange,
+  rankingFacts,
+  className = '',
+  buttonClassName = '',
+  panelClassName = '',
+}: VideoOptionsMenuProps) => {
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [isOpen, setIsOpen] = useState<boolean>(false)
+  const [activePanel, setActivePanel] = useState<'main' | 'quality' | 'why'>('main')
+  const [speed, setSpeed] = useState<PlaybackSpeed>(1)
+  const { user } = useUser() || {}
+
+  const isVideoPost = mediaKind !== 'image'
+
+  // Speed is read straight from the preference rather than passed in: every
+  // player subscribes to the same store, so the menu does not need an owner.
+  useEffect(() => {
+    setSpeed(getVideoSpeed())
+    return subscribeToVideoSpeed(setSpeed)
+  }, [])
+
+  const changeMenuOpen = (next: boolean) => {
+    setIsOpen(next)
+    if (!next) setActivePanel('main')
+    onOpenChange?.(next)
+  }
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') {
+      return
+    }
+
+    const handleOutsideMenuClick = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null
+
+      if (!menuRef.current || !target || menuRef.current.contains(target)) {
+        return
+      }
+
+      changeMenuOpen(false)
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        changeMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideMenuClick)
+    document.addEventListener('touchstart', handleOutsideMenuClick)
+    document.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMenuClick)
+      document.removeEventListener('touchstart', handleOutsideMenuClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
+
+  const copyPostLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/post/${postId}/${postUserId}`)
+      showToast('Link copied to clipboard')
+    } catch {
+      showToast('Could not copy link', 'error')
+    }
+    changeMenuOpen(false)
+  }
+
+  const toggleCaptions = () => {
+    if (captionsState === 'none') {
+      showToast('No captions for this video')
+      return
+    }
+
+    onCaptionsChange?.(!isCaptionsEnabled)
+  }
+
+  const toggleFloatingPlayer = () => {
+    changeMenuOpen(false)
+    onToggleFloatingPlayer?.()
+  }
+
+  const actions = usePostActions({
+    postId,
+    postUserId,
+    closeMenu: () => changeMenuOpen(false),
+    onNotInterested,
+  })
+  const { isWhyLoading, whyReasons, loadWhyReasons } = useRankingReasons(
+    postId,
+    postUserId,
+    rankingFacts
+  )
+
+  const openWhyPanel = () => {
+    setActivePanel('why')
+    void loadWhyReasons()
+  }
+
+  const hasPostActions = Boolean(postId && postUserId)
+  const showWhy = Boolean(rankingFacts && postId && postUserId)
+  const showQuality = isVideoPost && Boolean(qualityLabel)
+  const showFloatingPlayer = isVideoPost && isFloatingPlayerSupported && Boolean(onToggleFloatingPlayer)
+  const showCaptions = isVideoPost && Boolean(onCaptionsChange)
+
+  return (
+    <>
+      <div ref={menuRef} className={`z-30 ${className}`}>
+        <button
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            changeMenuOpen(!isOpen)
+          }}
+          className={`inline-flex h-10 w-10 items-center justify-center rounded-full border text-white transition-colors ${
+            isOpen
+              ? 'border-[#ffb703] bg-white/20'
+              : 'border-transparent bg-black/45 hover:bg-black/60'
+          } ${buttonClassName}`}
+          aria-label="Open video options"
+          aria-expanded={isOpen}
+          aria-haspopup="menu"
+        >
+          <HiDotsHorizontal size={21} />
+        </button>
+
+        {isOpen ? (
+          <div
+            role="menu"
+            className={`absolute right-0 mt-2 w-[264px] rounded-xl border border-white/20 bg-black/40 p-2.5 text-white shadow-xl backdrop-blur-xl backdrop-saturate-150 [text-shadow:0_1px_2px_rgba(0,0,0,0.55)] ${panelClassName}`}
+          >
+            {activePanel === 'why' ? (
+              <WhyThisContent
+                reasons={whyReasons}
+                isLoading={isWhyLoading}
+                onBack={() => setActivePanel('main')}
+              />
+            ) : activePanel === 'quality' ? (
+              <QualityPanel qualityLabel={qualityLabel} onBack={() => setActivePanel('main')} />
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+                  <span className="flex items-center gap-2.5 text-[15px] font-medium">
+                    <MdOutlineSpeed size={18} />
+                    Speed
+                  </span>
+                  <div role="radiogroup" aria-label="Playback speed" className="flex items-center gap-0.5 rounded-full bg-black/40 p-0.5">
+                    {PLAYBACK_SPEEDS.map((option) => (
+                      <button
+                        key={option}
+                        role="radio"
+                        aria-checked={speed === option}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setVideoSpeed(option)
+                        }}
+                        className={`rounded-full px-1.5 py-0.5 text-[12px] font-semibold transition-colors ${
+                          speed === option ? 'bg-white text-black' : 'text-white/80 hover:text-white'
+                        }`}
+                      >
+                        {option === 1 ? '1.0' : option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {showQuality ? (
+                  <button
+                    role="menuitem"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setActivePanel('quality')
+                    }}
+                    className={`${menuRowClassName} justify-between`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <MdHd size={19} />
+                      Quality
+                    </span>
+                    <span className="flex items-center gap-0.5 text-[14px] text-white/70">
+                      {qualityLabel}
+                      <MdChevronRight size={17} />
+                    </span>
+                  </button>
+                ) : null}
+
+                <AutoScrollToggle
+                  enabled={isAutoScrollEnabled}
+                  onChange={onAutoScrollChange}
+                  icon={<GoArrowUp size={17} />}
+                  className="w-full rounded-lg px-2 py-2 text-white hover:bg-white/10"
+                  labelClassName="text-[15px] font-medium"
+                />
+
+                {showFloatingPlayer ? (
+                  <button
+                    role="menuitem"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggleFloatingPlayer()
+                    }}
+                    className={menuRowClassName}
+                  >
+                    <MdPictureInPictureAlt size={17} />
+                    {isFloatingPlayerActive ? 'Exit Floating Player' : 'Floating Player'}
+                  </button>
+                ) : null}
+
+                {showCaptions ? (
+                  <button
+                    role="menuitem"
+                    aria-pressed={isCaptionsEnabled}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggleCaptions()
+                    }}
+                    className={`${menuRowClassName} justify-between ${
+                      captionsState === 'none' ? 'text-white/60' : ''
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <MdOutlineClosedCaption size={19} />
+                      Captions
+                    </span>
+                    <span className="text-[13px] text-white/60">
+                      {captionsState === 'none'
+                        ? 'None'
+                        : isCaptionsEnabled
+                          ? 'On'
+                          : captionsState === 'unknown'
+                            ? ''
+                            : 'Off'}
+                    </span>
+                  </button>
+                ) : null}
+
+                {hasPostActions ? (
+                  <PostActions
+                    isOwnPost={user?.id === postUserId}
+                    isMuting={actions.isMuting}
+                    isBlocking={actions.isBlocking}
+                    onGoToPost={
+                      onGoToPost &&
+                      (() => {
+                        changeMenuOpen(false)
+                        onGoToPost()
+                      })
+                    }
+                    onCopyLink={copyPostLink}
+                    onWhy={showWhy ? openWhyPanel : undefined}
+                    onNotInterested={actions.handleNotInterested}
+                    onMute={actions.handleMute}
+                    onBlock={actions.handleBlock}
+                    onReport={actions.openReport}
+                  />
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
+
+      <ReasonSheet
+        isOpen={actions.isReportOpen}
+        title="Report this video"
+        description="Tell us what is wrong. Reports are reviewed by our moderation team."
+        options={REPORT_REASONS}
+        isSubmitting={actions.isReporting}
+        onSelect={actions.submitReport}
+        onClose={actions.closeReport}
+      />
+    </>
+  )
+}
+
+export default VideoOptionsMenu
