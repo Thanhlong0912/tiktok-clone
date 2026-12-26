@@ -45,12 +45,6 @@ describe('reads while signed out', () => {
     expect(await ids(fetchFeed('for-you', null, 's3'))).toEqual(['b'])
   })
 
-  it('uses get_feed until the public feed exists', async () => {
-    answer({}, 501)
-    expect(await ids(fetchFeed('for-you', null, 's4'))).toEqual(['direct'])
-    expect(rpc.mock.calls[0][0]).toBe('get_feed')
-  })
-
   it('tells a missing post from a failure', async () => {
     answer({}, 404)
     expect(await fetchPost('p')).toBeNull()
@@ -65,5 +59,12 @@ describe('reads while signed in', () => {
     expect(await ids(fetchFeed('for-you', null, 's5'))).toEqual(['direct'])
     expect((await fetchPost('p'))?.id).toBe('direct')
     expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it('page by what the session was given, not by score, which skipped posts', async () => {
+    session = { user: { id: 'me' } }
+    const cursor = { v: 1, s: 's6', p: 1, sc: '2.5', ts: '', id: 'a', t: '' }
+    await fetchFeed('for-you', cursor, 's6')
+    expect(rpc).toHaveBeenCalledWith('get_feed', { p_cursor: null, p_limit: 8, p_session: 's6' })
   })
 })
