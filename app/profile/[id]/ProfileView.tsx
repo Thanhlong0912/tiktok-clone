@@ -26,6 +26,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
     const postsByUser = usePostStore((state) => state.postsByUser)
     const setPostsByUser = usePostStore((state) => state.setPostsByUser)
     const clearUserPosts = usePostStore((state) => state.clearUserPosts)
+    const setAuthorFollowed = usePostStore((state) => state.setAuthorFollowed)
     const isEditProfileOpen = useGeneralStore((state) => state.isEditProfileOpen)
     const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
     const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
@@ -177,6 +178,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
         try {
             setIsFollowing(!wasFollowing)
             await setFollowing(viewerId, params.id, !wasFollowing)
+            setAuthorFollowed(params.id, !wasFollowing)
             setFollowRevision((revision) => revision + 1)
         } catch (error) {
             console.error(error)
@@ -185,7 +187,7 @@ const Profile = ({ params }: ProfilePageTypes) => {
         } finally {
             setIsFollowLoading(false)
         }
-    }, [isFollowLoading, isFollowing, params?.id, setIsLoginOpen, viewerId]);
+    }, [isFollowLoading, isFollowing, params?.id, setAuthorFollowed, setIsLoginOpen, viewerId]);
 
   if (isProfileMissing) {
     return (

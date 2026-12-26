@@ -9,6 +9,7 @@ vi.mock('../utils/feed', () => ({
   fetchFeed: (...args: unknown[]) => defer(...args),
   fetchPost: (...args: unknown[]) => defer(...args),
   fetchUserPosts: (...args: unknown[]) => defer(...args),
+  fetchViewerState: (...args: unknown[]) => defer(...args),
 }))
 
 import { usePostStore } from './post'
@@ -76,5 +77,129 @@ describe('responses that arrive late', () => {
     requests[0].resolve([{ id: 'from-a' }])
     await settle()
     expect(usePostStore.getState().postsByUser.map((post) => post.id)).toEqual(['from-b'])
+  })
+})
+
+const row = (id: string) => {
+  const { allPosts, postsByUser, postById } = usePostStore.getState()
+  return {
+    feed: allPosts.find((post) => post.id === id),
+    profile: postsByUser.find((post) => post.id === id),
+    detail: postById?.id === id ? postById : undefined,
+  }
+}
+
+describe('one post held in several places', () => {
+  beforeEach(async () => {
+    void usePostStore.getState().setPostsByUser('u')
+    requests.shift()!.resolve(page('home'))
+    void usePostStore.getState().setPostById('home0')
+    requests.shift()!.resolve({ ...page('home')[0] })
+    await settle()
+  })
+
+  it('a like reaches the feed, the profile grid and the open post', () => {
+    usePostStore.getState().patchPost('home0', { is_liked: true, like_count: 1 })
+    expect(row('home0')).toMatchObject({
+      feed: { is_liked: true, like_count: 1 },
+      profile: { is_liked: true, like_count: 1 },
+      detail: { is_liked: true, like_count: 1 },
+    })
+    expect(row('home1').feed?.is_liked).toBeUndefined()
+  })
+
+  it('a follow made on a profile reaches every post by that author', () => {
+    usePostStore.getState().setAuthorFollowed('u', true)
+    const { allPosts, postById } = usePostStore.getState()
+    expect(allPosts.every((post) => post.is_following)).toBe(true)
+    expect(postById?.is_following).toBe(true)
+  })
+
+  it('a follow from a post reaches the author in lists that post is not in', () => {
+    usePostStore.setState({ allPosts: page('other') as any })
+    usePostStore.getState().patchPost('home0', { is_following: true })
+    expect(usePostStore.getState().allPosts.every((post) => post.is_following)).toBe(true)
+  })
+})
+
+describe('a different viewer', () => {
+  beforeEach(async () => {
+    // Earlier tests switch feeds, and Following reloads for a new viewer.
+    usePostStore.setState({ feedKind: 'for-you', postById: null, postsByUser: [] })
+    usePostStore.getState().setViewer(null)
+    await settle()
+    requests.length = 0
+  })
+
+  it('keeps the feed in place and loads what the new viewer liked', async () => {
+    const before = ids()
+    usePostStore.getState().setViewer('me')
+    expect(requests[0].args).toEqual(['me', before, ['u']])
+    requests.shift()!.resolve({
+      engagement: new Map([['home0', { is_liked: true, like_count: 3 }]]),
+      followedIds: new Set(['u']),
+    })
+    await settle()
+    expect(ids()).toEqual(before)
+    expect(row('home0').feed).toMatchObject({ is_liked: true, like_count: 3, is_following: true })
+  })
+
+  it('does not overwrite a tap made while that was loading', async () => {
+    usePostStore.getState().setViewer('me')
+    usePostStore.getState().patchPost('home0', { is_saved: true, save_count: 1 })
+    requests.shift()!.resolve({
+      engagement: new Map([['home0', { is_saved: false, save_count: 0 }]]),
+      followedIds: new Set(),
+    })
+    await settle()
+    expect(row('home0').feed).toMatchObject({ is_saved: true, save_count: 1 })
+  })
+
+  it('drops the previous viewer’s likes on sign-out, without a request', async () => {
+    usePostStore.getState().setViewer('me')
+    requests.shift()!.resolve({ engagement: new Map(), followedIds: new Set() })
+    await settle()
+    usePostStore.getState().patchPost('home0', { is_liked: true, is_following: true })
+    usePostStore.getState().setViewer(null)
+    expect(row('home0').feed).toMatchObject({ is_liked: false, is_following: false })
+    expect(requests).toHaveLength(0)
+  })
+
+  it('ignores an answer meant for the viewer before', async () => {
+    usePostStore.getState().setViewer('me')
+    const mine = requests.shift()!
+    usePostStore.getState().setViewer('someone-else')
+    requests.shift()!.resolve({ engagement: new Map(), followedIds: new Set() })
+    mine.resolve({ engagement: new Map([['home0', { is_liked: true }]]), followedIds: new Set() })
+    await settle()
+    expect(row('home0').feed?.is_liked).toBeFalsy()
+  })
+
+  it('does nothing when the same session is announced again', () => {
+    usePostStore.getState().setViewer('me')
+    requests.length = 0
+    usePostStore.getState().setViewer('me')
+    expect(requests).toHaveLength(0)
+  })
+
+  it('restarts a first page that was requested as somebody else', async () => {
+    void usePostStore.getState().refreshFeed()
+    const anonymous = requests.shift()!
+    usePostStore.getState().setViewer('me')
+    requests.shift()!.resolve(page('mine'))
+    anonymous.resolve(page('anon'))
+    await settle()
+    expect(ids()).toEqual(page('mine').map((post) => post.id))
+    expect(usePostStore.getState().isFeedLoading).toBe(false)
+  })
+
+  it('leaves the Following feed on sign-out', async () => {
+    usePostStore.getState().setViewer('me')
+    usePostStore.getState().setFeedKind('following')
+    usePostStore.getState().setViewer(null)
+    expect(usePostStore.getState().feedKind).toBe('for-you')
+    requests.pop()!.resolve(page('public'))
+    await settle()
+    expect(ids()).toEqual(page('public').map((post) => post.id))
   })
 })

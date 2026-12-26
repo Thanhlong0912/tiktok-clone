@@ -116,6 +116,50 @@ export async function fetchPost(postId: string): Promise<PostWithProfile | null>
   return rows.length > 0 ? rows[0] : null
 }
 
+export interface ViewerState {
+  engagement: Map<string, Partial<PostWithProfile>>
+  followedIds: Set<string>
+}
+
+const POST_IDS_PER_REQUEST = 200 // get_post_engagement ignores any beyond this
+const AUTHOR_IDS_PER_REQUEST = 100 // these travel in the URL
+
+const chunk = (ids: string[], size: number): string[][] =>
+  Array.from({ length: Math.ceil(ids.length / size) }, (_, i) => ids.slice(i * size, (i + 1) * size))
+
+/** What this viewer has done to posts that are already on screen. */
+export async function fetchViewerState(
+  viewerId: string,
+  postIds: string[],
+  authorIds: string[]
+): Promise<ViewerState> {
+  const [engagement, follows] = await Promise.all([
+    Promise.all(
+      chunk(postIds, POST_IDS_PER_REQUEST).map(async (ids) => {
+        const { data, error } = await supabase.rpc('get_post_engagement', { p_post_ids: ids })
+        if (error) throw error
+        return (data as Array<Partial<PostWithProfile> & { post_id: string }>) ?? []
+      })
+    ),
+    Promise.all(
+      chunk(authorIds, AUTHOR_IDS_PER_REQUEST).map(async (ids) => {
+        const { data, error } = await supabase
+          .from('follows')
+          .select('to_user_id')
+          .eq('user_id', viewerId)
+          .in('to_user_id', ids)
+        if (error) throw error
+        return (data as Array<{ to_user_id: string }>) ?? []
+      })
+    ),
+  ])
+
+  return {
+    engagement: new Map(engagement.flat().map(({ post_id, ...row }) => [post_id, row])),
+    followedIds: new Set(follows.flat().map((row) => row.to_user_id)),
+  }
+}
+
 export type ProfileTab = 'posts' | 'liked' | 'saved' | 'reposts'
 
 export async function fetchUserPosts(

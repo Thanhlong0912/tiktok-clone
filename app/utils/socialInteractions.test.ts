@@ -6,6 +6,7 @@ let error: { message: string } | null = null
 vi.mock('@/libs/supabase', () => {
   const query: any = {
     insert: (row: unknown) => (calls.push(['insert', row]), query),
+    upsert: (row: unknown, options: unknown) => (calls.push(['upsert', row, options]), query),
     delete: () => (calls.push(['delete']), query),
     eq: (column: string, value: string) => (calls.push([column, value]), query),
     then: (resolve: (value: unknown) => void) => resolve({ error }),
@@ -29,6 +30,20 @@ describe('engagement writes', () => {
   it('unfollows by its natural key', async () => {
     await setFollowing('me', 'them', false)
     expect(calls).toEqual([['from', 'follows'], ['delete'], ['user_id', 'me'], ['to_user_id', 'them']])
+  })
+
+  // The screen can be older than the database: liked on the detail page, or in
+  // another tab. A plain insert answered that with a unique violation, the
+  // caller rolled back, and the button could never leave its wrong state.
+  it('turning something on twice is not an error', async () => {
+    await setInteraction('like', 'me', 'post', true)
+    await setFollowing('me', 'them', true)
+    expect(calls).toEqual([
+      ['from', 'likes'],
+      ['upsert', { user_id: 'me', post_id: 'post' }, { onConflict: 'user_id,post_id', ignoreDuplicates: true }],
+      ['from', 'follows'],
+      ['upsert', { user_id: 'me', to_user_id: 'them' }, { onConflict: 'user_id,to_user_id', ignoreDuplicates: true }],
+    ])
   })
 
   // supabase-js resolves with { error }; the old call sites awaited the delete

@@ -3,6 +3,7 @@ import type { PostWithProfile } from '../types'
 import {
   EMPTY_ENGAGEMENT,
   patchPostInList,
+  setAuthorFollowInList,
   readEngagement,
   restoreEngagement,
   toggleEngagement,
@@ -52,10 +53,11 @@ describe('patchPostInList', () => {
     expect(next[2]).toBe(list[2])
   })
 
-  it('applies a follow to every post by the same author', () => {
-    const next = patchPostInList(list, 'a', { is_following: true })
+  it('applies a follow to every post by the author, and only those', () => {
+    const next = setAuthorFollowInList(list, 'u1', true)
     expect(next.map((row) => row.is_following)).toEqual([true, false, true])
     expect(next[1]).toBe(list[1])
+    expect(setAuthorFollowInList(next, 'u1', true)).toBe(next)
   })
 
   it('returns the same list when the post is not in it', () => {

@@ -11,6 +11,7 @@ import SearchParamReader from '@/app/components/SearchParamReader'
 import MainLayout from '@/app/layouts/MainLayout'
 import { useUser } from '@/app/context/user'
 import { useGeneralStore } from '@/app/stores/general'
+import { usePostStore } from '@/app/stores/post'
 import { createBucketUrl } from '@/app/hooks/useCreateBucketUrl'
 import useIsCurrent from '@/app/hooks/useIsCurrent'
 import { fetchFollowList } from '@/app/utils/accounts'
@@ -63,6 +64,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
   const [hasError, setHasError] = useState<boolean>(false)
   const [reloadKey, setReloadKey] = useState<number>(0)
   const [pendingId, setPendingId] = useState<string | null>(null)
+  const setAuthorFollowed = usePostStore((state) => state.setAuthorFollowed)
 
   // Header only. One row, and it also tells us whether the account exists.
   useEffect(() => {
@@ -170,6 +172,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
 
       try {
         await setFollowing(user.id, account.user_id, next)
+        setAuthorFollowed(account.user_id, next)
       } catch (error) {
         console.error(error)
         setItems((current) => applyFollowState(current, account.user_id, !next))
@@ -178,7 +181,7 @@ const FollowersPage = ({ params }: { params: { id: string } }) => {
         setPendingId(null)
       }
     },
-    [pendingId, setIsLoginOpen, user?.id]
+    [pendingId, setAuthorFollowed, setIsLoginOpen, user?.id]
   )
 
   const activeCount = counts ? (tab === 'followers' ? counts.followers : counts.following) : null

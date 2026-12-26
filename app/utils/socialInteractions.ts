@@ -16,6 +16,10 @@ import type { EngagementKind } from './engagement'
  *
  * supabase-js reports a failed write in `error` and does not throw, so each one
  * is checked here: a caller's rollback only runs if this rejects.
+ *
+ * Turning something on that is already on is a success, not a conflict: the
+ * screen can be older than the database -- another tab, another device. DO
+ * NOTHING needs no UPDATE grant; see likeComment in comments.ts.
  */
 
 const TABLE: Record<EngagementKind, string> = {
@@ -33,7 +37,10 @@ export async function setInteraction(
   const table = supabase.from(TABLE[kind])
 
   const { error } = isOn
-    ? await table.insert({ user_id: userId, post_id: postId })
+    ? await table.upsert(
+        { user_id: userId, post_id: postId },
+        { onConflict: 'user_id,post_id', ignoreDuplicates: true }
+      )
     : await table.delete().eq('user_id', userId).eq('post_id', postId)
 
   if (error) throw error
@@ -47,7 +54,10 @@ export async function setFollowing(
   const table = supabase.from('follows')
 
   const { error } = isOn
-    ? await table.insert({ user_id: userId, to_user_id: toUserId })
+    ? await table.upsert(
+        { user_id: userId, to_user_id: toUserId },
+        { onConflict: 'user_id,to_user_id', ignoreDuplicates: true }
+      )
     : await table.delete().eq('user_id', userId).eq('to_user_id', toUserId)
 
   if (error) throw error

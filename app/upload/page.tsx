@@ -60,6 +60,11 @@ const Upload = () => {
     const [isPreviewMuted, setIsPreviewMuted] = useState<boolean>(true);
     const [previewImageIndex, setPreviewImageIndex] = useState<number>(0);
     const videoPreviewRef = useRef<HTMLVideoElement | null>(null)
+    // True until the duration is known. Posting before that skipped the limit.
+    const [isReadingVideo, setIsReadingVideo] = useState<boolean>(false);
+    // Names the current pick. Reading a file takes a while, and by the time it
+    // is done the creator may have changed or discarded it.
+    const videoPickRef = useRef<number>(0)
 
     // Waits for the auth check to settle. `user` is null both before and after
     // it, so redirecting on null alone bounced a signed-in visitor straight
@@ -112,9 +117,14 @@ const Upload = () => {
         setVideoFile(file)
         setError(null)
         setIsVideoTooLong(false)
+        setVideoMeta(null)
+        setIsReadingVideo(true)
 
         // Duration was never checked, despite the drop zone promising a limit.
+        const pick = ++videoPickRef.current
         const meta = await readVideoMetadata(file)
+        if (pick !== videoPickRef.current) return
+        setIsReadingVideo(false)
         if (meta && meta.durationMs > MAX_VIDEO_DURATION_MS) {
             // Recorded in state, not just as an error message. validate() clears
             // `error` before re-checking and only ever looked at file presence,
@@ -125,7 +135,7 @@ const Upload = () => {
         }
         setVideoMeta(meta)
 
-        await buildCoverOptions(file, meta)
+        await buildCoverOptions(file, meta, pick)
     }
 
     /**
@@ -154,7 +164,7 @@ const Upload = () => {
      * Without a cover, every grid tile has to download video bytes to paint
      * its first frame.
      */
-    const buildCoverOptions = async (file: File, meta: VideoMetadata | null) => {
+    const buildCoverOptions = async (file: File, meta: VideoMetadata | null, pick: number) => {
         setIsPreparingCover(true)
         coverOptions.forEach((option) => URL.revokeObjectURL(option.url))
         setCoverOptions([])
@@ -169,6 +179,10 @@ const Upload = () => {
             const frames: Array<{ file: File; url: string }> = []
             for (const time of times) {
                 const capture = await captureVideoFrame(file, time)
+                if (pick !== videoPickRef.current) {
+                    frames.forEach((frame) => URL.revokeObjectURL(frame.url))
+                    return
+                }
                 if (capture) {
                     frames.push({ file: capture.file, url: URL.createObjectURL(capture.file) })
                 }
@@ -179,7 +193,7 @@ const Upload = () => {
             // A missing cover degrades the thumbnail; it must not block posting.
             console.error(error)
         } finally {
-            setIsPreparingCover(false)
+            if (pick === videoPickRef.current) setIsPreparingCover(false)
         }
     }
 
@@ -311,7 +325,14 @@ const Upload = () => {
         setError(null)
     }
 
+    const forgetVideoPick = () => {
+        videoPickRef.current += 1
+        setIsReadingVideo(false)
+        setIsPreparingCover(false)
+    }
+
     const discard = () => {
+        forgetVideoPick()
         // Object urls and cover frames were left behind here, so discarding and
         // re-picking leaked a blob per attempt and could post the previous
         // clip's cover with the new video.
@@ -338,6 +359,7 @@ const Upload = () => {
     }
 
     const clearVideo = () => {
+        forgetVideoPick()
         setVideoDisplay('')
         setVideoFile(null)
         setVideoMeta(null)
@@ -880,7 +902,7 @@ const Upload = () => {
                                 Discard
                             </button>
                             <button
-                                disabled={isUploading}
+                                disabled={isUploading || (uploadMode === 'video' && isReadingVideo)}
                                 onClick={() => createNewPost()}
                                 className="rounded-lg border border-tiktok bg-tiktok px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-tiktok-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
                             >

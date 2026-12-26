@@ -4,6 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { supabase } from "@/libs/supabase"
 import { User, UserContextTypes } from '../types';
 import { useRouter } from 'next/navigation';
+import { usePostStore } from '../stores/post';
+import { readAuthUser } from '../utils/authUser';
 import useGetProfileByUserId from '../hooks/useGetProfileByUserId';
 
 const UserContext = createContext<UserContextTypes | null>(null);
@@ -26,24 +28,35 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const isStale = () => check !== latestCheckRef.current
 
     try {
-      const { data: { user: authUser } } = await supabase.auth.getUser()
-      if (isStale()) return
+      const authUser = await readAuthUser(supabase.auth)
+      // undefined: the server could not be reached. Whoever was signed in a
+      // moment ago still is.
+      if (isStale() || authUser === undefined) return
       if (!authUser) {
         setUser(null)
         return
       }
 
-      const profile = await useGetProfileByUserId(authUser.id)
+      const profile = await useGetProfileByUserId(authUser.id).catch((error) => {
+        console.error(error)
+        return null
+      })
       if (isStale()) return
 
-      setUser({
-        id: authUser.id,
-        name: profile?.name || authUser.user_metadata?.name,
-        bio: profile?.bio,
-        image: profile?.image,
+      setUser((current) => {
+        // Signed in, but the profile did not load: keep the one on screen.
+        if (!profile && current?.id === authUser.id) return current
+
+        return {
+          id: authUser.id,
+          name: profile?.name || authUser.user_metadata?.name,
+          bio: profile?.bio ?? '',
+          image: profile?.image ?? '',
+        }
       });
     } catch (error) {
-      if (!isStale()) setUser(null);
+      // Not an answer about the session, so nobody is signed out over it.
+      console.error(error)
     } finally {
       if (!isStale()) setIsCheckingUser(false)
     }
@@ -52,7 +65,10 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   useEffect(() => {
     checkUser()
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      // From the event, not from `user`: this is the session requests are sent
+      // with, and it is known before the profile has loaded.
+      usePostStore.getState().setViewer(session?.user.id ?? null)
       checkUser()
     })
 

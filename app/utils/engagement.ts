@@ -79,31 +79,27 @@ export function restoreEngagement(
 }
 
 /**
- * Applies a change to one post of a list.
- *
- * is_following describes the author rather than the post, so it reaches every
- * post they have in the list. Untouched rows keep their identity, which is what
- * lets a memoised card skip re-rendering.
+ * Applies a change to one post of a list. Untouched rows keep their identity,
+ * which is what lets a memoised card skip re-rendering.
  */
 export function patchPostInList(
   posts: PostWithProfile[],
   postId: string,
   patch: Partial<PostWithProfile>
 ): PostWithProfile[] {
-  const target = posts.find((post) => post.id === postId)
-  if (!target) return posts
+  if (!posts.some((post) => post.id === postId)) return posts
+  return posts.map((post) => (post.id === postId ? { ...post, ...patch } : post))
+}
 
-  return posts.map((post) => {
-    if (post.id === postId) return { ...post, ...patch }
+/** is_following describes the author, so it reaches every post they have. */
+export function setAuthorFollowInList(
+  posts: PostWithProfile[],
+  authorId: string,
+  isFollowing: boolean
+): PostWithProfile[] {
+  const isStale = (post: PostWithProfile) =>
+    post.user_id === authorId && post.is_following !== isFollowing
 
-    if (
-      patch.is_following !== undefined &&
-      post.user_id === target.user_id &&
-      post.is_following !== patch.is_following
-    ) {
-      return { ...post, is_following: patch.is_following }
-    }
-
-    return post
-  })
+  if (!posts.some(isStale)) return posts
+  return posts.map((post) => (isStale(post) ? { ...post, is_following: isFollowing } : post))
 }
