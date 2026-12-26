@@ -176,6 +176,10 @@ This app uses Supabase for Postgres, Auth and Storage. Before running it:
    - `0014_saves_are_private.sql` — **required.** Restricts SELECT on `saves` to
      the owner. Without it, anyone holding the public anon key can read what any
      account has saved.
+   - `0015_bounded_discovery_reads.sql` — same rows, bounded reads: hashtag pages
+     read one page from an index instead of every post under the tag, suggested
+     accounts start from the last 14 days of posts, and pg_cron's own run log is
+     kept for 7 days instead of forever.
 2. **Upload the default avatar.** In Storage → `media`, upload an image named exactly `placeholder-avatar.png`. New profiles point at it until the user picks their own picture. The name must match `NEXT_PUBLIC_PLACEHOLDER_DEAFULT_IMAGE_ID` in `.env` and the default in `handle_new_user()` — extension included.
 3. **Disable email confirmation.** Auth → Providers → Email → turn off "Confirm email", so registering signs the user in straight away. If you leave it on, registration will ask the user to confirm their address first.
 4. **Fill in `.env`.** Copy `.env.example` to `.env` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Project settings → API.
