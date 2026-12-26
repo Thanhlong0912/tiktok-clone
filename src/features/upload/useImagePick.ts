@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MAX_IMAGE_UPLOAD_COUNT } from '@/domain/postMedia'
+import { uploadFileError } from '@/domain/uploadRules'
 import type { FieldError } from '@/ui/fieldError'
 
 /** The photos being posted, the one on show, and the music under them. */
@@ -28,14 +29,14 @@ export default function useImagePick(setError: (error: FieldError | null) => voi
       return
     }
 
-    const validImages = selectedFiles.filter((file) => file.type.startsWith('image/'))
-    if (validImages.length !== selectedFiles.length) {
-      setError({ type: 'File', message: 'Only image files are supported' })
+    const message = selectedFiles.map((file) => uploadFileError('image', file)).find(Boolean)
+    if (message) {
+      setError({ type: 'File', message })
       return
     }
 
-    setImageDisplays(validImages.map((file) => URL.createObjectURL(file)))
-    setImageFiles(validImages)
+    setImageDisplays(selectedFiles.map((file) => URL.createObjectURL(file)))
+    setImageFiles(selectedFiles)
     setPreviewImageIndex(0)
     setError(null)
   }
@@ -47,8 +48,9 @@ export default function useImagePick(setError: (error: FieldError | null) => voi
   }
 
   const applyAudioFile = (file: File) => {
-    if (!file.type.startsWith('audio/')) {
-      setError({ type: 'File', message: 'Only audio files are supported for music' })
+    const message = uploadFileError('audio', file)
+    if (message) {
+      setError({ type: 'File', message })
       return
     }
 

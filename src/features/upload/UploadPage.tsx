@@ -21,6 +21,7 @@ import { useUser } from '@/state/session'
 import { publishPost, UnconfirmedPostError, type UnconfirmedPost } from '@/services/publishPost'
 import UploadLayout from '@/features/navigation/UploadLayout'
 import { MAX_IMAGE_UPLOAD_COUNT, type UploadPostMedia } from '@/domain/postMedia'
+import { acceptFor, MAX_UPLOAD_LABEL } from '@/domain/uploadRules'
 import { showToast } from '@/browser/toast'
 import type { FieldError } from '@/ui/fieldError'
 
@@ -249,9 +250,9 @@ const UploadPage = () => {
                                 title="Select a video"
                                 hint="Drag and drop it here, or browse your files."
                                 formats="MP4, WebM, MOV"
-                                limits="Up to 10 minutes · 200 MB"
+                                limits={`Up to 10 minutes · ${MAX_UPLOAD_LABEL}`}
                                 buttonLabel="Select file"
-                                accept="video/*"
+                                accept={acceptFor('video')}
                                 onFiles={(files) => void applyVideoFile(files[0])}
                             />
                         :
@@ -321,7 +322,7 @@ const UploadPage = () => {
                                 formats="JPG, PNG, WEBP"
                                 limits="Portrait or landscape"
                                 buttonLabel="Select images"
-                                accept="image/*"
+                                accept={acceptFor('image')}
                                 multiple
                                 onFiles={applyImageFiles}
                             />
@@ -419,7 +420,7 @@ const UploadPage = () => {
                                 file={audioFile}
                                 prompt="Add music (MP3, WAV, M4A...) — optional"
                                 inputId="audioInput"
-                                accept="audio/*,.mp3"
+                                accept={`${acceptFor('audio')},.mp3`}
                                 onPick={applyAudioFile}
                                 onRemove={clearAudio}
                             />
