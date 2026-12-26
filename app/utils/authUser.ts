@@ -1,4 +1,5 @@
-import { isAuthRetryableFetchError, type SupabaseClient, type User } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type AuthChangeEvent, type User } from '@supabase/auth-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Who is signed in: a user, null for nobody, or undefined when it cannot be
@@ -20,4 +21,27 @@ export async function readAuthUser(
   const { data: stored, error: storedError } = await auth.getSession()
   if (stored.session) return stored.session.user
   return storedError ? undefined : null
+}
+
+const RECHECK_AFTER_MS = 5 * 60_000
+
+/** The last account the auth server confirmed, and when. */
+export type VerifiedUser = { id: string; at: number } | null
+
+/**
+ * Whether an auth event is news. supabase-js reports SIGNED_IN every time the
+ * tab regains focus, and each check costs two requests, so an account confirmed
+ * a moment ago is not confirmed again.
+ */
+export function shouldCheckUser(
+  event: AuthChangeEvent,
+  sessionUserId: string | undefined,
+  verified: VerifiedUser,
+  now: number
+): boolean {
+  // The provider checks once on mount, and this event only reports that start.
+  if (event === 'INITIAL_SESSION') return false
+  if (event !== 'SIGNED_IN' && event !== 'TOKEN_REFRESHED') return true
+
+  return verified?.id !== sessionUserId || now - (verified?.at ?? 0) >= RECHECK_AFTER_MS
 }

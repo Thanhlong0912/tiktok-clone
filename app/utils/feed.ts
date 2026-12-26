@@ -201,10 +201,15 @@ export async function fetchProfile(userId: string): Promise<ProfileSummary | nul
   return rows.length > 0 ? rows[0] : null
 }
 
+// Kept here rather than read from the session: a watch is reported as the page
+// closes, when there is no time left to wait for an answer.
+let hasViewer = true
+export const setHasViewer = (value: boolean) => { hasViewer = value }
+
 /**
  * Fire-and-forget: the feed must never stall or surface an error because a
- * watch sample failed to record. The RPC is a silent no-op for logged-out
- * callers, so there is nothing to check for.
+ * watch sample failed to record. Signed-out viewers send nothing: only
+ * `authenticated` may call these RPCs, so each call was a refused request.
  */
 export function recordWatch(input: {
   postId: string
@@ -213,6 +218,8 @@ export function recordWatch(input: {
   loops: number
   skipped: boolean
 }): void {
+  if (!hasViewer) return
+
   void supabase
     .rpc('record_watch', {
       p_post_id: input.postId,
@@ -227,6 +234,8 @@ export function recordWatch(input: {
 }
 
 export function recordShare(postId: string): void {
+  if (!hasViewer) return
+
   void supabase.rpc('record_share', { p_post_id: postId }).then(({ error }) => {
     if (error) console.error('record_share', error)
   })
@@ -314,6 +323,7 @@ async function addRelation(kind: AccountRelation, userId: string): Promise<void>
     .upsert(row, { onConflict: `${actor},${target}`, ignoreDuplicates: true })
 
   if (error) throw error
+  suggestions = null
 }
 
 async function removeRelation(kind: AccountRelation, userId: string): Promise<void> {
@@ -324,6 +334,7 @@ async function removeRelation(kind: AccountRelation, userId: string): Promise<vo
   const { error } = await supabase.from(table).delete().eq(actor, viewerId).eq(target, userId)
 
   if (error) throw error
+  suggestions = null
 }
 
 /**
@@ -373,6 +384,31 @@ export async function fetchTrendingCreators(limit = 10): Promise<TrendingCreator
   const { data, error } = await supabase.rpc('get_trending_creators', { p_limit: limit })
   if (error) throw error
   return (data as TrendingCreator[]) ?? []
+}
+
+const SUGGESTIONS_TTL_MS = 5 * 60_000
+let suggestions: { viewerId?: string; loadedAt: number; request: Promise<TrendingCreator[]> } | null = null
+
+/**
+ * The sidebar's suggested accounts. The sidebar mounts again on every page, and
+ * the ranking behind it reads two weeks of posts, so one answer is kept for five
+ * minutes. It depends on who is asking and on whom they have blocked.
+ */
+export async function fetchSuggestedCreators(): Promise<TrendingCreator[]> {
+  const viewerId = await getViewerId()
+  if (
+    !suggestions ||
+    suggestions.viewerId !== viewerId ||
+    Date.now() - suggestions.loadedAt >= SUGGESTIONS_TTL_MS
+  ) {
+    const entry = { viewerId, loadedAt: Date.now(), request: fetchTrendingCreators(5) }
+    suggestions = entry
+    entry.request.catch(() => {
+      if (suggestions === entry) suggestions = null
+    })
+  }
+
+  return suggestions.request
 }
 
 export interface SearchUserResult {

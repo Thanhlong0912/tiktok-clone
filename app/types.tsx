@@ -150,6 +150,8 @@ export interface PostMainCompTypes {
    * <video> closes the floating window.
    */
   onFloatingPlayerChange?: (postId: string | null) => void
+  /** The card after the one on screen, whose video loads ahead of time. */
+  isUpNext?: boolean
 }
 
 export interface TextInputCompTypes {

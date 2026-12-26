@@ -97,7 +97,7 @@ Các mục này đổi hành vi, hạ tầng hoặc cần quyết định sản 
   xếp hàng chờ khóa.
 - **`refresh_post_scores`** gộp lại toàn bộ lượt xem của từng bài vừa có tương tác,
   mỗi 2 phút. Bài không còn tương tác giữ điểm cũ mãi, không giảm theo thời gian.
-- **Tìm kiếm** dùng `%q%`, và `get_trending_creators` gộp toàn bộ hồ sơ và bài viết.
+- **Tìm kiếm** dùng `%q%` rồi sắp xếp theo tương tác, nên từ khóa phổ biến vẫn đọc mọi bài khớp.
 - **Giới hạn tần suất** chỉ có ở báo cáo vi phạm, và chưa có nơi xử lý báo cáo.
 - **Hồ sơ** chỉ hiện 24 bài, không tải thêm được.
 - **Bảo trì.** Chưa có CI, giám sát lỗi hay test end-to-end. Client Supabase không
@@ -121,3 +121,30 @@ thao tác cần đăng nhập được thử bằng phiên giả với lệnh gh
 DB thật. Hai migration được chạy thử trong giao dịch tự hủy trên production trước khi
 áp dụng, rồi kiểm tra lại qua catalog và API. Chưa thử: đăng nhập bằng tài khoản thật, tải video lên, đổi ảnh đại diện
 và thiết bị di động thật.
+
+## 7. Đợt tối ưu hiệu suất
+
+Ngày 26/12/2026. Trình duyệt: hai bản production build, Chrome 1280x800, 10 Mbps,
+xóa cache trước mỗi lượt, chưa đăng nhập. Database: 200.000 bài, Postgres 18 trên
+máy cá nhân.
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| JavaScript trang chủ (gzip) | 237 kB | 185 kB |
+| Video đầu tiên bắt đầu phát, 10 / 3 Mbps | 1.481 / 3.788 ms | 1.301 / 3.323 ms |
+| Video kế tiếp bắt đầu phát, lâu nhất trong 12 lượt lướt | 1.893 ms | 18 ms |
+| Dữ liệu video khi mở trang và lướt 12 thẻ | 26,6 MB | 16,0 MB |
+| Request video khi mở Explore | 27 | 1 |
+| Request tra handle khi lướt 12 thẻ | 8 | 1 |
+| Request kiểm tra tài khoản khi quay lại tab 5 lần | 10 | 0 |
+| Số lần React cập nhật khi lướt 20 thẻ (bản dev) | 104 | 56 |
+| Số lần render `PostMain`, cùng lượt đó | 113 | 78 |
+| `get_posts_by_hashtag`, tag có ở mọi bài | 600 ms | 0,13 ms |
+| `get_trending_creators` | 51 ms | 6,8 ms |
+
+Đánh đổi: xem thử khi rê chuột ở Explore chậm hơn (22 -> 130 ms) vì video chỉ tải khi
+cần. Dữ liệu tải ngay lúc mở trang chủ tăng (2,4 -> 5,4 MB) vì video thứ hai được nạp
+trước. Không tìm thấy rò rỉ bộ nhớ khi chuyển trang: số node và listener không đổi sau
+12 lần.
+
+Hai số cuối bảng cần migration 0015.

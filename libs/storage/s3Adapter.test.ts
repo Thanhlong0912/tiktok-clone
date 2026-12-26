@@ -91,6 +91,7 @@ describe('createS3Adapter.upload', () => {
             Bucket: 'media',
             Key: 'abc123',
             ContentType: 'video/mp4',
+            CacheControl: 'public, max-age=31536000, immutable',
         })
     })
 

@@ -4,7 +4,7 @@ import { BiSearch, BiUser } from "react-icons/bi"
 import { AiOutlinePlus } from "react-icons/ai"
 import { BsHash, BsThreeDotsVertical } from "react-icons/bs"
 import { FiLogOut } from "react-icons/fi"
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@/app/context/user';
 import { useGeneralStore } from '@/app/stores/general';
 import { usePostStore } from '@/app/stores/post';
@@ -231,4 +231,5 @@ const TopNav = () => {
   )
 }
 
-export default TopNav
+// Rendered inside every page, so without memo each page state change redraws it.
+export default memo(TopNav)

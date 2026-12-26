@@ -15,7 +15,7 @@ import MobileBottomNav from '../components/MobileBottomNav'
 import MainLayout from '../layouts/MainLayout'
 import useCreateBucketUrl, { createBucketUrl } from '../hooks/useCreateBucketUrl'
 import useIsCurrent from '../hooks/useIsCurrent'
-import { getHandles } from '../utils/handleLookup'
+import useAuthorHandle from '../hooks/useAuthorHandle'
 import { getImagePostAudioId, getImagePostIds, isImagePost } from '../utils/postMedia'
 import { normalizeTag } from '../utils/postTags'
 import { pauseOtherVideos } from '../utils/videoPlayback'
@@ -556,7 +556,6 @@ const ExploreThumb = ({
   const likeCount = post.like_count
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [isHovering, setIsHovering] = useState(false)
-  const [authorHandle, setAuthorHandle] = useState('')
 
   /**
    * Only for the captionless fallback below. A caption is required at upload,
@@ -565,17 +564,7 @@ const ExploreThumb = ({
    * no tile renders. getHandles coalesces whatever does need it into one.
    */
   const needsHandle = !post.text
-  useEffect(() => {
-    if (!needsHandle) return
-
-    let active = true
-
-    getHandles([post.profile.user_id]).then((handles) => {
-      if (active) setAuthorHandle(handles[post.profile.user_id] ?? '')
-    })
-
-    return () => { active = false }
-  }, [needsHandle, post.profile.user_id])
+  const authorHandle = useAuthorHandle(post.profile.user_id, needsHandle)
 
   const postIsImage = isImagePost(post.video_url)
   const postImageIds = getImagePostIds(post.video_url)
@@ -631,6 +620,7 @@ const ExploreThumb = ({
             autoPlay={isHovering}
             showControls={false}
             showDots={false}
+            lazy
             className="h-full w-full"
             imageClassName="!object-cover"
             altPrefix={post.text || 'Explore image'}
@@ -642,7 +632,8 @@ const ExploreThumb = ({
             muted
             loop
             playsInline
-            preload="metadata"
+            // The cover is the thumbnail; the video itself loads on hover.
+            preload={posterUrl ? 'none' : 'metadata'}
             poster={posterUrl}
             className="h-full w-full object-cover"
           />

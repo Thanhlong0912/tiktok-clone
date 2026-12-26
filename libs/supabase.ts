@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createDataClient } from './supabaseClient'
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -14,4 +14,4 @@ export const SUPABASE_URL = url
 export const SUPABASE_ANON_KEY = anonKey
 export const BUCKET = String(process.env.NEXT_PUBLIC_SUPABASE_BUCKET || 'media')
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+export const supabase = createDataClient(SUPABASE_URL, SUPABASE_ANON_KEY)

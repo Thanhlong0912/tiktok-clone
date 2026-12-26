@@ -85,6 +85,7 @@ const PostUser = ({ post }: PostUserCompTypes) => {
                           autoPlay={isHovering}
                           showControls={false}
                           showDots={false}
+                          lazy
                           className="h-full w-full rounded-md"
                           imageClassName="rounded-md"
                           altPrefix="Profile post image"
@@ -104,11 +105,9 @@ const PostUser = ({ post }: PostUserCompTypes) => {
                       loop
                       muted
                       playsInline
-                      // Without a poster the tile stays blank until the browser
-                      // has decoded a frame, so a profile grid paints empty
-                      // rectangles above its captions. Explore already covers
-                      // this; the same row carries poster_key here too.
-                      preload="metadata"
+                      // The cover is the thumbnail; the video itself loads on
+                      // hover. Without a cover the tile needs a decoded frame.
+                      preload={post.poster_key ? 'none' : 'metadata'}
                       poster={post.poster_key ? createBucketUrl(post.poster_key) : undefined}
                       className="aspect-[3/4] object-cover rounded-md"
                       src={useCreateBucketUrl(post.video_url)}

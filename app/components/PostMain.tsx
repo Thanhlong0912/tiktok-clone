@@ -7,7 +7,7 @@ import { ImMusic } from 'react-icons/im'
 import { IoClose } from 'react-icons/io5'
 import { formatCount } from '../utils/formatNumber'
 import { showToast } from '../utils/toast'
-import { getHandles } from '../utils/handleLookup'
+import useAuthorHandle from '../hooks/useAuthorHandle'
 import { feedWatchSession } from '../utils/feedWatch'
 import { useUser } from '../context/user'
 import { createBucketUrl } from '../hooks/useCreateBucketUrl'
@@ -61,6 +61,7 @@ const PostMain = ({
   onRemove,
   onPostChange,
   onFloatingPlayerChange,
+  isUpNext = false,
 }: PostMainCompTypes) => {
   const { user } = useUser() || {}
   // One selector per field: the store also changes on every swipe and every
@@ -97,7 +98,7 @@ const PostMain = ({
   // does not thread one through (see app/utils/handleLookup.ts). Empty until
   // the lookup resolves, same as every other post-derived value that starts
   // blank on first paint.
-  const [authorHandle, setAuthorHandle] = useState<string>('')
+  const authorHandle = useAuthorHandle(post.profile.user_id)
 
   const patchPost = useCallback(
     (patch: Parameters<NonNullable<PostMainCompTypes['onPostChange']>>[1]) => {
@@ -112,7 +113,6 @@ const PostMain = ({
   const { userLiked, toggleLike } = engagement
 
   const [isShareSheetOpen, setIsShareSheetOpen] = useState<boolean>(false)
-  const [videoPreloadMode, setVideoPreloadMode] = useState<'metadata' | 'auto'>('metadata')
   const [isMediaActive, setIsMediaActive] = useState<boolean>(false)
   const [mediaFailed, setMediaFailed] = useState<boolean>(false)
 
@@ -134,18 +134,6 @@ const PostMain = ({
     () => (postIsImage ? '' : createBucketUrl(post.video_url)),
     [post.video_url, postIsImage]
   )
-
-  useEffect(() => {
-    let active = true
-
-    getHandles([post.profile.user_id]).then((handles) => {
-      if (active) setAuthorHandle(handles[post.profile.user_id] ?? '')
-    })
-
-    return () => {
-      active = false
-    }
-  }, [post.profile.user_id])
 
   // ---------------------------------------------------------------- playback
 
@@ -252,26 +240,6 @@ const PostMain = ({
       }
     }
   }, [post.id, postIsImage, setActiveFeedPostId])
-
-  useEffect(() => {
-    const postMainElement = postMainRef.current
-
-    const warmupObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setVideoPreloadMode('auto')
-          warmupObserver.disconnect()
-        }
-      },
-      { rootMargin: '220% 0px', threshold: 0.01 }
-    )
-
-    if (postMainElement) {
-      warmupObserver.observe(postMainElement)
-    }
-
-    return () => warmupObserver.disconnect()
-  }, [post.id])
 
   const togglePlayPause = useCallback(() => {
     const video = videoRef.current
@@ -558,7 +526,9 @@ const PostMain = ({
                   loop={!isAutoScrollEnabled}
                   playsInline
                   muted={!isSoundEnabled}
-                  preload={videoPreloadMode}
+                  // The video on screen and the one after it load in full; the
+                  // rest of the window shows covers and costs no video bytes.
+                  preload={isMediaActive || isUpNext ? 'auto' : posterUrl ? 'none' : 'metadata'}
                   poster={posterUrl}
                   className="h-full w-full cursor-pointer object-cover"
                   src={mediaUrl}

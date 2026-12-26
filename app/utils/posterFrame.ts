@@ -194,6 +194,9 @@ export function readVideoMetadata(file: File): Promise<VideoMetadata | null> {
       if (settled) return
       settled = true
       clearTimeout(timeout)
+      // Lets the browser drop the decoder it opened for this file.
+      video.removeAttribute('src')
+      video.load()
       URL.revokeObjectURL(url)
       resolve(result)
     }

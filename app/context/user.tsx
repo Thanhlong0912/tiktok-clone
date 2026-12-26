@@ -5,7 +5,8 @@ import { supabase } from "@/libs/supabase"
 import { User, UserContextTypes } from '../types';
 import { useRouter } from 'next/navigation';
 import { usePostStore } from '../stores/post';
-import { readAuthUser } from '../utils/authUser';
+import { readAuthUser, shouldCheckUser, type VerifiedUser } from '../utils/authUser';
+import { setHasViewer } from '../utils/feed';
 import useGetProfileByUserId from '../hooks/useGetProfileByUserId';
 
 const UserContext = createContext<UserContextTypes | null>(null);
@@ -22,6 +23,7 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // still be waiting on the network, and a late answer from the old one would
   // put the previous session back.
   const latestCheckRef = useRef<number>(0)
+  const verifiedRef = useRef<VerifiedUser>(null)
 
   const checkUser = useCallback(async () => {
     const check = ++latestCheckRef.current
@@ -33,6 +35,7 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       // moment ago still is.
       if (isStale() || authUser === undefined) return
       if (!authUser) {
+        verifiedRef.current = null
         setUser(null)
         return
       }
@@ -42,6 +45,7 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         return null
       })
       if (isStale()) return
+      if (profile) verifiedRef.current = { id: authUser.id, at: Date.now() }
 
       setUser((current) => {
         // Signed in, but the profile did not load: keep the one on screen.
@@ -65,11 +69,12 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   useEffect(() => {
     checkUser()
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       // From the event, not from `user`: this is the session requests are sent
       // with, and it is known before the profile has loaded.
       usePostStore.getState().setViewer(session?.user.id ?? null)
-      checkUser()
+      setHasViewer(Boolean(session))
+      if (shouldCheckUser(event, session?.user.id, verifiedRef.current, Date.now())) checkUser()
     })
 
     return () => subscription.unsubscribe()
@@ -119,6 +124,7 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (error) throw error
 
       latestCheckRef.current += 1
+      verifiedRef.current = null
       setUser(null);
       setIsCheckingUser(false)
       router.refresh()
