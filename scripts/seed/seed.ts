@@ -3,7 +3,8 @@
  * feed, trending and search have something real to work on.
  *
  * Uses the service role key, so it bypasses RLS and can write post_views and
- * counters directly. Never point it at production.
+ * counters directly. Never point it at production: on anything but a local
+ * stack it stops unless --project=<ref> names the project it will change.
  *
  *   npm run seed          -- create ~25 users and ~250 posts
  *   npm run seed -- --clean   -- delete everything it previously created
@@ -13,6 +14,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { confirmTarget } from '../confirmTarget'
 import { planSeed, type SeedMedia, type SeedPlan } from './plan'
 
 const SEED_EMAIL_DOMAIN = 'seed.local.test'
@@ -98,6 +100,7 @@ const clean = async (db: SupabaseClient) => {
 const main = async () => {
     const args = process.argv.slice(2)
     const supabaseUrl = requireEnv('NEXT_PUBLIC_SUPABASE_URL')
+    confirmTarget(supabaseUrl, args)
     const db = createClient(supabaseUrl, requireEnv('SUPABASE_SERVICE_ROLE_KEY'), {
         auth: { autoRefreshToken: false, persistSession: false },
     })

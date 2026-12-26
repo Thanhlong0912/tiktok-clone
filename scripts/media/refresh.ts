@@ -21,6 +21,7 @@
 
 import { writeFile } from 'node:fs/promises'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { confirmTarget } from '../confirmTarget'
 import { fetchAllRows } from './fetchAllRows'
 import {
     assertFfmpegAvailable,
@@ -128,9 +129,11 @@ const listSeedUserIds = async (db: SupabaseClient): Promise<Set<string>> => {
 }
 
 const main = async () => {
-    const { apply, seed, skipAvatars } = parseArgs(process.argv.slice(2))
+    const args = process.argv.slice(2)
+    const { apply, seed, skipAvatars } = parseArgs(args)
 
     const supabaseUrl = requireEnv('NEXT_PUBLIC_SUPABASE_URL')
+    if (apply) confirmTarget(supabaseUrl, args)
     const bucket = process.env.NEXT_PUBLIC_SUPABASE_BUCKET ?? 'media'
     const publicBase = `${supabaseUrl}/storage/v1/object/public/${bucket}`
 

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => ({ insert: {} as any, lookup: {} as any, removed: [] as string[][], inserted: [] as string[], uploaded: [] as string[] }))
+const db = vi.hoisted(() => ({ insert: {} as any, lookup: {} as any, removed: [] as string[][], inserted: [] as string[], uploaded: [] as string[], types: [] as string[] }))
 
 vi.mock('@/data/storage', () => ({
   storage: {
-    upload: async (key: string) => { db.uploaded.push(key) },
+    upload: async (key: string, file: File) => { db.uploaded.push(key); db.types.push(file.type) },
     remove: async (keys: string[]) => { db.removed.push(keys) },
   },
 }))
@@ -26,7 +26,15 @@ import { publishPost } from './publishPost'
 const publish = () => publishPost({ type: 'video', file: {} as File }, 'me', 'caption')
 const lost = { data: null, status: 0, error: { message: 'TypeError: Failed to fetch', code: '' } }
 
-beforeEach(() => { db.removed = []; db.inserted = []; db.uploaded = [] })
+beforeEach(() => { db.removed = []; db.inserted = []; db.uploaded = []; db.types = [] })
+
+it('uploads subtitles as text/vtt even when the system gave the file no type', async () => {
+  db.insert = { data: { id: 'post' }, status: 201, error: null }
+  await publishPost({ type: 'video', file: {} as File }, 'me', 'caption', undefined, {
+    captions: new File(['WEBVTT'], 'subs.vtt'),
+  })
+  expect(db.types).toContain('text/vtt')
+})
 
 describe('publishing when the insert does not come back clean', () => {
   it('removes the media when the server refused the post', async () => {

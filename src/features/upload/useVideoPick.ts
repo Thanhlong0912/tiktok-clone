@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { captureVideoFrame, readVideoMetadata, type VideoMetadata } from '@/browser/posterFrame'
+import { uploadFileError } from '@/domain/uploadRules'
 import type { FieldError } from '@/ui/fieldError'
 
-const MAX_VIDEO_SIZE_BYTES = 200 * 1024 * 1024
-const MAX_VIDEO_SIZE_LABEL = '200 MB'
 const MAX_VIDEO_DURATION_MS = 10 * 60 * 1000
 export const MAX_VIDEO_DURATION_LABEL = '10 minutes'
 
@@ -34,15 +33,9 @@ export default function useVideoPick(setError: (error: FieldError | null) => voi
   }, [videoDisplay])
 
   const applyVideoFile = async (file: File) => {
-    if (!file.type.startsWith('video/')) {
-      setError({ type: 'File', message: 'Only video files are supported' })
-      return
-    }
-
-    // The limit and the message used to disagree: this rejected anything
-    // over 50 MB while telling the user the cap was 2 GB.
-    if (file.size > MAX_VIDEO_SIZE_BYTES) {
-      setError({ type: 'File', message: `Videos must be smaller than ${MAX_VIDEO_SIZE_LABEL}` })
+    const message = uploadFileError('video', file)
+    if (message) {
+      setError({ type: 'File', message })
       return
     }
 

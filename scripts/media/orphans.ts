@@ -1,6 +1,7 @@
 import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3'
 import { createClient } from '@supabase/supabase-js'
 import { getS3Endpoint } from '@/data/storage/config'
+import { confirmTarget } from '../confirmTarget'
 import { parseArgs, parseMinAgeHours } from './args'
 import { fetchAllRows } from './fetchAllRows'
 import { buildReferencedKeys, type CaptionRow, type PostRow, type ProfileRow } from './references'
@@ -45,10 +46,12 @@ const listAllObjects = async (client: S3Client, bucket: string): Promise<BucketO
 }
 
 const main = async () => {
-    const { shouldDelete, minAgeRaw } = parseArgs(process.argv.slice(2))
+    const args = process.argv.slice(2)
+    const { shouldDelete, minAgeRaw } = parseArgs(args)
     const minAgeHours = parseMinAgeHours(minAgeRaw)
 
     const supabaseUrl = requireEnv('NEXT_PUBLIC_SUPABASE_URL')
+    if (shouldDelete) confirmTarget(supabaseUrl, args)
     // `??` rather than `||`: an explicitly empty value is a misconfiguration,
     // and silently falling back to a default here would point the run at the
     // wrong bucket.

@@ -3,6 +3,7 @@ import { insertCaption } from '@/data/captions'
 import { findPostId, insertPost } from '@/data/posts'
 import { storage } from '@/data/storage'
 import { createImagePostValue, createStorageKey, type UploadPostMedia } from '@/domain/postMedia'
+import { CAPTION_TYPE } from '@/domain/uploadRules'
 
 /** Where to look for a post whose insert was never answered. */
 export interface UnconfirmedPost {
@@ -124,7 +125,8 @@ export const publishPost = async (
         let captionsKey = ''
         if (extras?.captions) {
             captionsKey = createStorageKey('caption')
-            await uploadFile(captionsKey, extras.captions)
+            // Some systems give a .vtt no type, and the bucket would refuse it.
+            await uploadFile(captionsKey, new File([extras.captions], 'captions.vtt', { type: CAPTION_TYPE }))
         }
 
         const { postId: createdId, error, status } = await insertPost({
