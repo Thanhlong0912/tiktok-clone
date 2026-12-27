@@ -140,14 +140,14 @@ mà không đóng cả bảng) thì gọi `event.preventDefault()`.
 
 | Token | Dùng cho |
 |---|---|
-| `bg-accent`, `hover:bg-accent-hover` | nền tím có chữ trắng |
-| `text-accent-ink`, `border-accent-ink` | chữ tím trên nền trang, sáng và tối |
-| `brand` | tim, icon, thanh tiến độ; không đặt chữ lên trên |
-| `spark` | vàng cho icon phụ; đậm hơn ở giao diện sáng; không đặt chữ lên trên |
+| `bg-accent`, `hover:bg-accent-hover` | nền đỏ có chữ trắng |
+| `text-accent-ink`, `border-accent-ink` | chữ đỏ trên nền trang, sáng và tối |
+| `tiktok` | tim, icon, thanh tiến độ, logo; không đặt chữ lên trên |
+| `tiktok-cyan` | icon trên video hoặc nền tối |
+| `text-tiktok-cyan-ink` | icon cyan trên nền trang, sáng và tối |
 | `ink`, `ink-soft`, `surface*`, `line` | phần còn lại; tự đổi theo giao diện sáng/tối |
 
-`brand` (`#8b5cf6`) với chữ trắng chỉ đạt 4,23:1, dưới mức 4,5:1 của WCAG AA. `accent` đạt 7,1:1.
-Tên app nằm ở `src/domain/brand.ts`, logo ở `src/ui/Logo.tsx` và `src/app/icon.svg`.
+`#fe2c55` với chữ trắng chỉ đạt 3,68:1, dưới mức 4,5:1 của WCAG AA. `accent` đạt 4,65:1.
 
 Độ mờ (`bg-black/45`) chỉ dùng các bước có trong `tailwind.config.ts`. Bước lạ không báo
 lỗi mà bị bỏ khỏi CSS; `src/ui/opacityScale.test.ts` chặn việc này.

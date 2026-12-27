@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { APP_NAME } from '@/domain/brand'
 import { FaRegCopy } from 'react-icons/fa'
 import { FiShare } from 'react-icons/fi'
 import { IoClose } from 'react-icons/io5'
@@ -44,8 +43,8 @@ const FeedShareSheet = ({ post, authorHandle, onClose }: FeedShareSheetProps) =>
         // bare "@" reads as broken here exactly as it does on the card, so the
         // display name carries the title until it lands.
         title: authorHandle
-          ? `@${authorHandle} on ${APP_NAME}`
-          : `${post.profile.name} on ${APP_NAME}`,
+          ? `@${authorHandle} on TikTok Clone`
+          : `${post.profile.name} on TikTok Clone`,
         text: post.text,
         url: postUrl(),
       })
@@ -62,11 +61,11 @@ const FeedShareSheet = ({ post, authorHandle, onClose }: FeedShareSheetProps) =>
       label="Share to"
       placement="sheet"
       onClose={onClose}
-      className="bg-white text-[#161823] md:w-[400px]"
+      className="bg-surface-elevated text-ink md:w-[400px]"
     >
       <div className="mb-3 flex items-center justify-between">
         <p className="text-sm font-semibold">Share to</p>
-        <button onClick={onClose} className="rounded-full bg-[#f1f1f2] p-1" aria-label="Close">
+        <button onClick={onClose} className="rounded-full bg-surface-subtle p-1" aria-label="Close">
           <IoClose size={22} />
         </button>
       </div>
@@ -83,14 +82,14 @@ const FeedShareSheet = ({ post, authorHandle, onClose }: FeedShareSheetProps) =>
         ) : null}
         <button
           onClick={copyPostLink}
-          className="flex w-full items-center justify-center gap-2 rounded-full border border-[#e3e3e4] px-4 py-2.5 text-sm font-semibold hover:bg-[#f1f1f2]"
+          className="flex w-full items-center justify-center gap-2 rounded-full border border-line px-4 py-2.5 text-sm font-semibold hover:bg-surface-subtle"
         >
           <FaRegCopy size={14} />
           Copy link
         </button>
         <button
           onClick={onClose}
-          className="w-full rounded-full bg-[#f1f1f2] px-4 py-2.5 text-sm font-semibold"
+          className="w-full rounded-full bg-surface-subtle px-4 py-2.5 text-sm font-semibold"
         >
           Cancel
         </button>

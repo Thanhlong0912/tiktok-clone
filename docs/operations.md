@@ -42,7 +42,7 @@ it fails, and stops the schedule after 60 days without activity in the repo.
 Password reset does nothing for real people until this is done. Supabase's own mail server only writes to members of
 the Supabase team, a few times an hour.
 
-1. Supabase → Authentication → SMTP: a mail service (Resend, Brevo, SES…) and the sender name `Lumo`.
+1. Supabase → Authentication → SMTP: a mail service (Resend, Brevo, SES…) and a sender name.
 2. Authentication → URL Configuration: Site URL = the production address, and `<that address>/reset-password` under
    Redirect URLs. A link to an address that is not listed goes to the Site URL; the app opens the form from there too.
 3. Try "Forgot password?" with an address that is not on the Supabase team.

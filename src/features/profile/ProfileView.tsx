@@ -1,7 +1,6 @@
 "use client"
 
 import AsyncContent from "@/ui/AsyncContent"
-import { APP_NAME } from '@/domain/brand'
 import Avatar from "@/ui/Avatar"
 import Button from "@/ui/Button"
 import { buttonStyles } from "@/ui/buttonStyles"
@@ -165,8 +164,8 @@ const Profile = ({ params }: { params: { id: string } }) => {
         // only the handle is unique -- two accounts can share a display name, so
         // "@Jane Doe" names nobody in particular.
         const title = currentProfile?.handle
-            ? `@${currentProfile.handle} on ${APP_NAME}`
-            : `A profile on ${APP_NAME}`
+            ? `@${currentProfile.handle} on TikTok Clone`
+            : 'A profile on TikTok Clone'
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
             try {
                 await navigator.share({ title, url })

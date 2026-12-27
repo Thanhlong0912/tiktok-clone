@@ -47,10 +47,10 @@ const TAB_TYPE: Record<string, NotificationType | null> = {
 }
 
 const TYPE_META: Record<NotificationType, { icon: typeof AiFillHeart; iconClass: string; label: string }> = {
-  like: { icon: AiFillHeart, iconClass: 'text-brand', label: 'liked your video' },
-  comment: { icon: FaCommentDots, iconClass: 'text-spark', label: 'commented on your video' },
+  like: { icon: AiFillHeart, iconClass: 'text-tiktok', label: 'liked your video' },
+  comment: { icon: FaCommentDots, iconClass: 'text-tiktok-cyan-ink', label: 'commented on your video' },
   follow: { icon: FaUserPlus, iconClass: 'text-ink', label: 'started following you' },
-  repost: { icon: AiOutlineRetweet, iconClass: 'text-spark', label: 'reposted your video' },
+  repost: { icon: AiOutlineRetweet, iconClass: 'text-tiktok-cyan-ink', label: 'reposted your video' },
   mention: { icon: FaAt, iconClass: 'text-ink', label: 'mentioned you' },
 }
 

@@ -11,7 +11,6 @@ import { AccountPreview } from '@/domain/profile';
 import { searchAccounts, searchHashtagNames } from '@/data/search';
 import { createBucketUrl } from '@/data/storage/mediaUrl';
 import { debounce } from 'debounce';
-import Logo from '@/ui/Logo'
 import Avatar from '@/ui/Avatar';
 import ThemeToggle from './ThemeToggle';
 
@@ -105,11 +104,15 @@ const TopNav = () => {
   }
 
   return (
-    <header id="TopNav" className="fixed left-0 top-0 z-30 flex h-[60px] w-full items-center border-b border-line bg-surface">
+    <header id="TopNav" className="fixed left-0 top-0 z-40 flex h-[60px] w-full items-center border-b border-line bg-surface">
       <div className={`mx-auto flex w-full items-center justify-between gap-4 px-4 `}>
 
         <Link href="/" className="shrink-0">
-          <Logo />
+          <img className="w-[115px] min-w-[115px] dark:hidden" src="/images/tiktok-logo.png" alt="TikTok" />
+          {/* This file has a wide empty margin, so it is drawn larger and cropped. */}
+          <span className="hidden h-[34px] w-[115px] items-center justify-center overflow-hidden dark:flex">
+            <img className="w-[150px] max-w-none" src="/images/tiktok-logo-white.png" alt="TikTok" />
+          </span>
         </Link>
 
         <div

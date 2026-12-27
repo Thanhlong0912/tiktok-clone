@@ -101,8 +101,12 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
           className="flex justify-center pb-1"
           aria-label="Upload"
         >
-          <span className="inline-flex h-8 w-[46px] items-center justify-center rounded-full bg-accent text-white">
-            <IoAdd size={22} />
+          <span className="relative inline-flex h-8 w-[46px] items-center justify-center rounded-lg bg-white">
+            <span className="absolute -left-1 h-full w-full rounded-lg bg-tiktok-cyan" />
+            <span className="absolute -right-1 h-full w-full rounded-lg bg-tiktok" />
+            <span className="relative inline-flex h-full w-[46px] items-center justify-center rounded-lg bg-white text-black">
+              <IoAdd size={22} />
+            </span>
           </span>
         </button>
 

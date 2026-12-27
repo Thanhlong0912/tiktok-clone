@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { APP_NAME } from '@/domain/brand'
 import { useUser } from '@/state/session'
 import { useGeneralStore } from '@/state/ui'
 import { PostWithProfile } from '@/domain/post'
@@ -159,7 +158,7 @@ const usePostEngagement = (
 
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: `${post?.profile.name ?? 'Video'} on ${APP_NAME}`, text: post?.text, url })
+        await navigator.share({ title: `${post?.profile.name ?? 'Video'} on TikTok Clone`, text: post?.text, url })
         countShare()
       } catch {
         // Dismissing the native sheet is not an error.
