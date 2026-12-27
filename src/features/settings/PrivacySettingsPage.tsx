@@ -22,6 +22,8 @@ import {
   type ModeratedAccount,
 } from '@/data/accounts'
 import { showToast } from '@/browser/toast'
+import DeleteAccount from './DeleteAccount'
+import ModerationLink from './ModerationLink'
 
 type ListKind = 'blocked' | 'muted'
 
@@ -48,7 +50,7 @@ const COPY: Record<
 }
 
 /**
- * Privacy settings: the undo side of Block and Mute.
+ * Settings: the undo side of Block and Mute, and deleting the account.
  *
  * Both actions were one-way. blockUser() had a button and unblockUser() had no
  * caller at all, so a block could not be reversed from anywhere in the app;
@@ -213,14 +215,14 @@ const PrivacySettingsPage = () => {
           >
             <IoArrowBack size={22} />
           </Link>
-          <h1 className="text-[20px] font-bold text-ink">Privacy</h1>
+          <h1 className="text-[20px] font-bold text-ink">Settings</h1>
         </div>
 
         <ClientOnly>
           {!isCheckingUser && !user?.id ? (
             <StateMessage
               icon={MdBlock}
-              title="Log in to manage privacy"
+              title="Log in to manage your account"
               detail="Accounts you block or mute will be listed here."
               action={
                 <Button shape="rounded" onClick={() => setIsLoginOpen(true)}>
@@ -241,6 +243,8 @@ const PrivacySettingsPage = () => {
             >
               {section('blocked', blocked)}
               {section('muted', muted)}
+              <DeleteAccount />
+              <ModerationLink />
             </AsyncContent>
           )}
         </ClientOnly>

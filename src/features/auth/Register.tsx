@@ -1,10 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import Button from '@/ui/Button'
+import FormError from '@/ui/FormError'
+import NewPasswordFields from '@/ui/NewPasswordFields'
 import TextField, { focusField } from '@/ui/TextField'
 import { useUser } from '@/state/session';
 import { useRouter } from 'next/navigation';
 import { useGeneralStore } from '@/state/ui';
+import useCaptcha from '@/ui/useCaptcha'
+import { authErrorMessage } from '@/domain/authError'
 import { isValidEmail } from '@/domain/email'
+import { findPasswordError } from '@/domain/password'
 import type { FieldError } from '@/ui/fieldError'
 
 
@@ -12,6 +17,7 @@ const Register = () => {
     const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
     const contextUser = useUser()
+    const captcha = useCaptcha()
     const router = useRouter()
 
   const [loading, setLoading] = useState<boolean>(false);
@@ -27,12 +33,7 @@ const Register = () => {
     if (!name.trim()) return { type: 'name', message: 'A Name is required' }
     if (!email) return { type: 'email', message: 'An Email is required' }
     if (!isValidEmail(email)) return { type: 'email', message: 'The Email is not valid' }
-    if (!password) return { type: 'password', message: 'A Password is required' }
-    if (password.length < 8) return { type: 'password', message: 'The Password needs to be longer' }
-    if (password !== confirmPassword) {
-      return { type: 'confirmPassword', message: 'The Passwords do not match' }
-    }
-    return null
+    return findPasswordError(password, confirmPassword)
   }
 
   const register = async (event: FormEvent<HTMLFormElement>) => {
@@ -48,18 +49,14 @@ const Register = () => {
 
     try {
         setLoading(true)
-        await contextUser.register(name, email, password)
+        await contextUser.register(name, email, password, await captcha.getToken())
         setLoading(false)
         setIsLoginOpen(false)
         router.refresh()
     } catch (error) {
         console.error(error)
         setLoading(false)
-        const message = (error as { message?: string })?.message
-        setError({
-            type: 'form',
-            message: message || 'Something went wrong, please try again'
-        })
+        setError({ type: 'form', message: authErrorMessage(error) })
     }
   }
 
@@ -86,32 +83,17 @@ const Register = () => {
           onChange={setEmail}
           error={errorFor('email')}
         />
-        <TextField
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={setPassword}
-          error={errorFor('password')}
-          hint="At least 8 characters."
-        />
-        <TextField
-          label="Confirm password"
-          name="confirmPassword"
-          type="password"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={setConfirmPassword}
-          error={errorFor('confirmPassword')}
+        <NewPasswordFields
+          password={password}
+          confirmation={confirmPassword}
+          onPassword={setPassword}
+          onConfirmation={setConfirmPassword}
+          errorFor={errorFor}
         />
       </div>
 
-      {errorFor('form') ? (
-        <p role="alert" className="pt-4 text-[14px] font-semibold text-accent-ink">
-          {errorFor('form')}
-        </p>
-      ) : null}
+      <FormError message={errorFor('form')} />
+      {captcha.widget}
 
       <Button type="submit" size="lg" shape="rounded" isLoading={loading} className="mt-6 w-full">
         Register

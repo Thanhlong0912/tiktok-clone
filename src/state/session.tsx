@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { onSessionChange, readCurrentUser, signIn, signOut, signUp } from '@/data/auth';
+import { isRecoveryLink, onSessionChange, readCurrentUser, RESET_PASSWORD_PATH, signIn, signOut, signUp } from '@/data/auth';
 import { shouldCheckUser, type VerifiedUser } from '@/data/authUser';
 import { fetchProfile } from '@/data/profiles';
 import { setHasViewer } from '@/data/viewerSignals';
@@ -18,8 +18,8 @@ export interface UserContextTypes {
    * signed-in visitor whose session simply has not loaded yet.
    */
   isCheckingUser: boolean;
-  register: (name: string, email: string, password: string) => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string, captchaToken?: string) => Promise<void>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   checkUser: () => Promise<void>;
 }
@@ -87,7 +87,11 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    checkUser()
+    checkUser().then(() => {
+      // Supabase sends the link to the home page when the right address is not
+      // on its list of allowed ones. It would sign them in and stop there.
+      if (isRecoveryLink && window.location.pathname !== RESET_PASSWORD_PATH) router.push(RESET_PASSWORD_PATH)
+    })
 
     return onSessionChange((event, userId) => {
       // From the event, not from `user`: this is the session requests are sent
@@ -96,11 +100,11 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       setHasViewer(Boolean(userId))
       if (shouldCheckUser(event, userId, verifiedRef.current, Date.now())) checkUser()
     })
-  }, [checkUser]);
+  }, [checkUser, router]);
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
+  const register = useCallback(async (name: string, email: string, password: string, captchaToken?: string) => {
     try {
-      await signUp(name, email, password)
+      await signUp(name, email, password, captchaToken)
       await checkUser()
     } catch (error) {
       console.error(error);
@@ -108,9 +112,9 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     }
   }, [checkUser]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, captchaToken?: string) => {
     try {
-      await signIn(email, password)
+      await signIn(email, password, captchaToken)
       await checkUser();
     } catch (error) {
       console.error(error);
