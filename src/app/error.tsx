@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { BiErrorCircle } from 'react-icons/bi'
+import { reportError } from '@/data/reportError'
 
 /**
  * Root error boundary. Without one, any render throw anywhere in the app showed
@@ -18,6 +19,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error(error)
+    void reportError(error, { where: 'page' })
   }, [error])
 
   return (

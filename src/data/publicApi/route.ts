@@ -1,3 +1,4 @@
+import { reportError } from '@/data/reportError'
 import { UpstreamError } from './anonRest'
 
 /**
@@ -60,6 +61,7 @@ export function publicRoute<T>({ query: allowed, ttl, read }: PublicRoute<T>) {
       return json(200, { data: result.data, next: result.next ?? null }, cacheFor(ttl))
     } catch (error) {
       console.error('public_api', new URL(request.url).pathname, String(error))
+      await reportError(error, { where: 'public_api', page: request.url })
       // PGRST202: the function does not exist, so its migration has not run.
       if (error instanceof UpstreamError && error.code === 'PGRST202') {
         return failure(501, 'not_available', 'Not available yet')
