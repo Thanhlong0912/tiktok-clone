@@ -1,6 +1,7 @@
 "use client"
 
 import AsyncContent from "@/ui/AsyncContent"
+import { APP_NAME } from '@/domain/brand'
 import Avatar from "@/ui/Avatar"
 import Button from "@/ui/Button"
 import { buttonStyles } from "@/ui/buttonStyles"
@@ -164,8 +165,8 @@ const Profile = ({ params }: { params: { id: string } }) => {
         // only the handle is unique -- two accounts can share a display name, so
         // "@Jane Doe" names nobody in particular.
         const title = currentProfile?.handle
-            ? `@${currentProfile.handle} on TikTok Clone`
-            : 'A profile on TikTok Clone'
+            ? `@${currentProfile.handle} on ${APP_NAME}`
+            : `A profile on ${APP_NAME}`
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
             try {
                 await navigator.share({ title, url })
@@ -284,7 +285,7 @@ const Profile = ({ params }: { params: { id: string } }) => {
                                     server-side regardless. */}
                                 <Link
                                     href="/settings/privacy"
-                                    aria-label="Privacy settings"
+                                    aria-label="Settings"
                                     className="mt-3 rounded-md border border-line p-2 text-ink hover:bg-surface-subtle"
                                 >
                                     <IoSettingsOutline size={18} />

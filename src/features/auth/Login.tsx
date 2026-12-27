@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import Button from '@/ui/Button'
+import FormError from '@/ui/FormError'
 import TextField, { focusField } from '@/ui/TextField'
 import { useUser } from '@/state/session';
 import { useGeneralStore } from '@/state/ui';
+import useCaptcha from '@/ui/useCaptcha'
+import { authErrorMessage } from '@/domain/authError'
 import { isValidEmail } from '@/domain/email'
 import type { FieldError } from '@/ui/fieldError'
 
 
-const Login = () => {
+const Login = ({ onForgotPassword }: { onForgotPassword: () => void }) => {
     const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
     const contextUser = useUser()
+    const captcha = useCaptcha()
 
   const [loading, setLoading] = useState<boolean>(false);
   const [email, setEmail] = useState<string | ''>('');
@@ -40,21 +44,13 @@ const Login = () => {
 
     try {
         setLoading(true)
-        await contextUser.login(email, password)
+        await contextUser.login(email, password, await captcha.getToken())
         setLoading(false)
         setIsLoginOpen(false)
     } catch (error) {
         console.error(error)
         setLoading(false)
-        // Supabase answers both an unknown email and a wrong password with the
-        // same generic message, so say that rather than leaking the raw error.
-        const message = (error as { message?: string })?.message
-        setError({
-            type: 'form',
-            message: message === 'Invalid login credentials'
-                ? 'Incorrect email or password'
-                : message || 'Something went wrong, please try again'
-        })
+        setError({ type: 'form', message: authErrorMessage(error) })
     }
   }
 
@@ -85,11 +81,16 @@ const Login = () => {
         />
       </div>
 
-      {errorFor('form') ? (
-        <p role="alert" className="pt-4 text-[14px] font-semibold text-accent-ink">
-          {errorFor('form')}
-        </p>
-      ) : null}
+      <button
+        type="button"
+        onClick={onForgotPassword}
+        className="mt-3 text-[14px] font-semibold text-accent-ink"
+      >
+        Forgot password?
+      </button>
+
+      <FormError message={errorFor('form')} />
+      {captcha.widget}
 
       <Button type="submit" size="lg" shape="rounded" isLoading={loading} className="mt-6 w-full">
         Log in

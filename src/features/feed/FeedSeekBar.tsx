@@ -80,7 +80,7 @@ const FeedSeekBar = ({ videoRef }: FeedSeekBarProps) => {
     >
       <div className="h-[3px] w-full bg-white/25 md:h-1">
         <div
-          className="h-full bg-tiktok transition-[width] duration-150 ease-linear"
+          className="h-full bg-brand transition-[width] duration-150 ease-linear"
           style={{ width: `${progress}%` }}
         />
       </div>

@@ -37,7 +37,7 @@ export default function OptionalFileField({
       {file ? (
         <div className="flex items-center justify-between rounded-md border border-line p-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <Icon className="min-w-[18px] text-tiktok" size="18" />
+            <Icon className="min-w-[18px] text-brand" size="18" />
             <span className="truncate text-[13px] text-ink">{file.name}</span>
           </div>
           <button onClick={onRemove} className="ml-2 text-[13px] font-semibold text-accent-ink">

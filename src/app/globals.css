@@ -6,16 +6,14 @@
 /* Design tokens                                                       */
 /* ------------------------------------------------------------------ */
 :root {
-  --tt-red: #fe2c55;
-  --tt-red-hover: #ef2950;
-  --tt-cyan: #25f4ee;
-
-  /* White text needs 4.5:1, which the brand red (3.7:1) does not give. Buttons
-     use --tt-accent and coloured text --tt-accent-ink; the red itself stays for
-     icons, hearts and progress bars. */
-  --tt-accent: #e0244a;
-  --tt-accent-hover: #c91d40;
-  --tt-accent-ink: #d01c40;
+  /* White text needs 4.5:1, which the brand violet (#8b5cf6, 4.2:1) does not
+     give. Buttons use --tt-accent and coloured text --tt-accent-ink; the brand
+     colour itself stays for icons, hearts and progress bars. */
+  --tt-accent: #6d28d9;
+  --tt-accent-hover: #5b21b6;
+  --tt-accent-ink: #6d28d9;
+  /* The yellow, for icons. Darker here: icons need 3:1 against white. */
+  --tt-spark: #b87a00;
 
   --tt-bg: #ffffff;
   --tt-bg-elevated: #ffffff;
@@ -34,7 +32,8 @@
   --tt-text: #f5f5f5;
   --tt-text-secondary: #a1a1aa;
   --tt-scrollbar: #3a3a42;
-  --tt-accent-ink: #ff5c7a;
+  --tt-accent-ink: #a78bfa;
+  --tt-spark: #fbbf24;
 }
 
 html {
@@ -73,7 +72,7 @@ body {
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--tt-red);
+  background-color: #8b5cf6;
 }
 
 .no-scrollbar::-webkit-scrollbar {

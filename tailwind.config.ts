@@ -20,12 +20,9 @@ const config: Config = {
         dark: '#121212',
         medium: '#1c1c22',
         // Brand
-        tiktok: {
-          DEFAULT: '#fe2c55',
-          hover: '#ef2950',
-          cyan: '#25f4ee',
-        },
-        // Brand red that text can be read on (accent) or in (accent-ink)
+        brand: '#8b5cf6',
+        spark: 'var(--tt-spark)',
+        // Brand violet that text can be read on (accent) or in (accent-ink)
         accent: {
           DEFAULT: 'var(--tt-accent)',
           hover: 'var(--tt-accent-hover)',

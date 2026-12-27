@@ -55,7 +55,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         <span className={railIcon}>
           <AiFillHeart
             size={28}
-            color={engagement.userLiked ? '#fe2c55' : undefined}
+            color={engagement.userLiked ? '#8b5cf6' : undefined}
             className={engagement.userLiked ? 'tt-pop' : 'text-white md:text-ink'}
           />
         </span>
@@ -90,7 +90,7 @@ const FeedActionRail = ({ post, engagement, onAvatar, onComment, onShare }: Feed
         <span className={railIcon}>
           <AiOutlineRetweet
             size={24}
-            color={engagement.userReposted ? '#25f4ee' : undefined}
+            color={engagement.userReposted ? 'var(--tt-spark)' : undefined}
             className={engagement.userReposted ? '' : 'text-white md:text-ink'}
           />
         </span>

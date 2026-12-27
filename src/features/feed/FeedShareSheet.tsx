@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { APP_NAME } from '@/domain/brand'
 import { FaRegCopy } from 'react-icons/fa'
 import { FiShare } from 'react-icons/fi'
 import { IoClose } from 'react-icons/io5'
@@ -43,8 +44,8 @@ const FeedShareSheet = ({ post, authorHandle, onClose }: FeedShareSheetProps) =>
         // bare "@" reads as broken here exactly as it does on the card, so the
         // display name carries the title until it lands.
         title: authorHandle
-          ? `@${authorHandle} on TikTok Clone`
-          : `${post.profile.name} on TikTok Clone`,
+          ? `@${authorHandle} on ${APP_NAME}`
+          : `${post.profile.name} on ${APP_NAME}`,
         text: post.text,
         url: postUrl(),
       })

@@ -1,9 +1,12 @@
 import React, { useState } from 'react'
 import { AiOutlineClose } from 'react-icons/ai'
+import ForgotPassword from './ForgotPassword'
 import Login from './Login'
 import Register from './Register'
 import { useGeneralStore } from '@/state/ui'
 import ModalShell from '@/ui/ModalShell'
+
+const LABEL = { login: 'Log in', register: 'Register', forgot: 'Reset password' }
 
 /**
  * The panel used to be a fixed h-[70%] box with no internal scrolling and a
@@ -18,14 +21,15 @@ import ModalShell from '@/ui/ModalShell'
 const AuthOverlay = () => {
   const isLoginOpen = useGeneralStore((state) => state.isLoginOpen)
   const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
-  const [isRegister, setIsRegister] = useState<boolean>(false)
+  const [view, setView] = useState<keyof typeof LABEL>('login')
+  const isLogin = view === 'login'
 
   const close = () => setIsLoginOpen(false)
 
   return (
     <ModalShell
       isOpen={isLoginOpen}
-      label={isRegister ? 'Register' : 'Log in'}
+      label={LABEL[view]}
       onClose={close}
       className="max-h-[90dvh] w-full max-w-[470px] rounded-lg bg-surface text-ink"
     >
@@ -40,18 +44,20 @@ const AuthOverlay = () => {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-0 pb-4 pt-2">
-        {isRegister ? <Register /> : <Login />}
+        {view === 'login' ? <Login onForgotPassword={() => setView('forgot')} /> : null}
+        {view === 'register' ? <Register /> : null}
+        {view === 'forgot' ? <ForgotPassword /> : null}
       </div>
 
       <div className="flex shrink-0 items-center justify-center border-t border-line py-5 pb-[calc(env(safe-area-inset-bottom)+20px)] md:pb-5">
         <span className="text-[14px] text-ink-soft">
-          {isRegister ? 'Already have an account?' : 'Don’t have an account?'}
+          {isLogin ? 'Don’t have an account?' : view === 'register' ? 'Already have an account?' : 'Remember your password?'}
         </span>
         <button
-          onClick={() => setIsRegister((previous) => !previous)}
+          onClick={() => setView(isLogin ? 'register' : 'login')}
           className="pl-1 text-[14px] font-semibold text-accent-ink"
         >
-          {isRegister ? 'Log in' : 'Register'}
+          {isLogin ? 'Register' : 'Log in'}
         </button>
       </div>
     </ModalShell>

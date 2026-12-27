@@ -18,7 +18,7 @@ export default function PhoneFrame({ children, uploadProgress }: PhoneFrameProps
             <div className="text-white font-bold">Uploading {uploadProgress}%</div>
           </div>
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/25">
-            <div className="h-full bg-tiktok transition-[width]" style={{ width: `${uploadProgress}%` }} />
+            <div className="h-full bg-brand transition-[width]" style={{ width: `${uploadProgress}%` }} />
           </div>
         </div>
       ) : null}
