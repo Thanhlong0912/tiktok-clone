@@ -10,10 +10,14 @@
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "test:db": "scripts/test-db.sh",
     "test:watch": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest",
+    "backup": "tsx --env-file=.env scripts/backup/backup.ts",
+    "backup:drill": "tsx scripts/backup/drill.ts",
+    "backup:restore": "tsx --env-file=.env.restore scripts/backup/restore.ts",
+    "backup:schedule": "tsx scripts/backup/schedule.ts",
     "media:orphans": "tsx --env-file=.env scripts/media/orphans.ts",
     "media:refresh": "tsx --env-file=.env scripts/media/refresh.ts",
     "media:verify": "tsx --env-file=.env scripts/media/verify.ts",
-    "seed": "tsx --env-file=.env scripts/seed/seed.ts"
+    "seed": "tsx --env-file=.env.development.local scripts/seed/seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1107.0",
