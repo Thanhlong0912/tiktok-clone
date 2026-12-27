@@ -24,7 +24,7 @@ const MenuItemFollow = ({ user }: MenuItemFollowProps) => {
                   <p className="truncate text-[14px] font-bold text-ink">
                       {user?.name}
                   </p>
-                  <span className="ml-1 inline-flex h-[15px] w-[15px] items-center justify-center rounded-full bg-accent">
+                  <span className="ml-1 inline-flex h-[15px] w-[15px] items-center justify-center rounded-full bg-tiktok-cyan">
                       <AiOutlineCheck aria-hidden="true" color="#FFFFFF" size="9"/>
                   </span>
               </div>

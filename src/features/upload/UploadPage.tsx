@@ -195,7 +195,7 @@ const UploadPage = () => {
     return (
       <UploadLayout>
         <div className="flex w-full items-center justify-center py-24">
-          <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-brand" />
+          <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-tiktok" />
         </div>
       </UploadLayout>
     )
@@ -280,13 +280,13 @@ const UploadPage = () => {
                                     <button
                                         type="button"
                                         onClick={togglePreviewSound}
-                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface-subtle hover:text-brand"
+                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface-subtle hover:text-tiktok"
                                         aria-label={isPreviewMuted ? 'Turn preview sound on' : 'Turn preview sound off'}
                                         aria-pressed={!isPreviewMuted}
                                     >
                                         {isPreviewMuted ? <BiVolumeMute size="18" /> : <BiVolumeFull size="18" />}
                                     </button>
-                                    <button onClick={() => clearVideo()} className="shrink-0 text-[12px] font-semibold text-accent-ink hover:text-brand-hover">
+                                    <button onClick={() => clearVideo()} className="shrink-0 text-[12px] font-semibold text-accent-ink hover:text-tiktok-hover">
                                         Change
                                     </button>
                                 </div>
@@ -374,7 +374,7 @@ const UploadPage = () => {
                                             {imageFiles.length} {imageFiles.length === 1 ? 'image' : 'images'} selected
                                         </p>
                                     </div>
-                                    <button onClick={() => clearImages()} className="shrink-0 text-[12px] font-semibold text-accent-ink hover:text-brand-hover">
+                                    <button onClick={() => clearImages()} className="shrink-0 text-[12px] font-semibold text-accent-ink hover:text-tiktok-hover">
                                         Change
                                     </button>
                                 </div>
@@ -461,7 +461,7 @@ const UploadPage = () => {
                             <button
                                 disabled={isUploading || (uploadMode === 'video' && (isReadingVideo || isPreparingCover))}
                                 onClick={() => createNewPost()}
-                                className="rounded-lg border border-brand bg-accent px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
+                                className="rounded-lg border border-tiktok bg-accent px-8 py-2.5 text-[16px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
                             >
                                 {isUploading ? (
                                     <span className="flex items-center gap-2">
@@ -473,7 +473,7 @@ const UploadPage = () => {
                         </div>
 
                         {error ? (
-                            <div className="text-red-600 mt-4">
+                            <div role="alert" className="mt-4 text-accent-ink">
                                 {error.message}
                             </div>
                         ) : null}

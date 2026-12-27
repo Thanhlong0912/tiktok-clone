@@ -173,13 +173,13 @@ export default function FeedPage() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           onScroll={handleFeedScroll}
-          className="w-full h-[100dvh] overflow-y-scroll snap-y snap-mandatory no-scrollbar md:mt-[60px] md:h-[calc(100vh-60px)] lg:pl-[300px]"
+          className="w-full h-[100dvh] overflow-y-scroll snap-y snap-mandatory no-scrollbar bg-black md:bg-transparent md:mt-[60px] md:h-[calc(100vh-60px)] lg:pl-[300px]"
         >
           <ClientOnly>
             {displayedPosts.length < 1 && isFeedLoading ? (
               <PostSkeleton />
             ) : displayedPosts.length < 1 ? (
-              <div className="flex h-[100dvh] snap-start items-center justify-center bg-black px-8 text-center text-white md:h-[calc(100vh-60px)] md:bg-transparent md:text-black dark:md:text-white">
+              <div className="flex h-[100dvh] snap-start items-center justify-center bg-black px-8 text-center text-white md:h-[calc(100vh-60px)] md:bg-transparent md:text-ink">
                 {/* Following fails too, and used to say that nobody had posted. */}
                 {feedError ? (
                   <div role="alert">
@@ -240,7 +240,7 @@ export default function FeedPage() {
                   other is not.
                 */}
                 {pageError ? (
-                  <div className="flex h-32 snap-start items-center justify-center px-8 text-center text-sm text-white/70 md:text-ink-soft">
+                  <div className="flex h-48 snap-start items-center justify-center px-8 pb-14 md:h-32 md:pb-0 text-center text-sm text-white/70 md:text-ink-soft">
                     <div>
                       <p>Couldn&apos;t load more videos.</p>
                       <Button onClick={() => void retryLoadMore()} className="mt-3">
@@ -249,7 +249,7 @@ export default function FeedPage() {
                     </div>
                   </div>
                 ) : !hasMore ? (
-                  <div className="flex h-32 snap-start items-center justify-center px-8 text-center text-sm text-white/70 md:text-ink-soft">
+                  <div className="flex h-48 snap-start items-center justify-center px-8 pb-14 md:h-32 md:pb-0 text-center text-sm text-white/70 md:text-ink-soft">
                     <div>
                       <p>You are all caught up.</p>
                       <Button onClick={() => void refreshFeed()} className="mt-3">

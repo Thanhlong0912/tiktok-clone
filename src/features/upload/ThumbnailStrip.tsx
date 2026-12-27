@@ -99,7 +99,7 @@ const ThumbnailStrip = ({ thumbnails, selectedIndex, onSelect, labelPrefix }: Th
                         aria-label={`${labelPrefix} ${index + 1}`}
                         aria-pressed={selectedIndex === index}
                         className={`h-16 w-11 shrink-0 overflow-hidden rounded border-2 transition-colors ${
-                            selectedIndex === index ? 'border-brand' : 'border-transparent hover:border-line'
+                            selectedIndex === index ? 'border-tiktok' : 'border-transparent hover:border-line'
                         }`}
                     >
                         <img src={url} alt="" className="h-full w-full object-cover" />
@@ -111,7 +111,7 @@ const ThumbnailStrip = ({ thumbnails, selectedIndex, onSelect, labelPrefix }: Th
                 <button
                     type="button"
                     onClick={() => scrollByPage(-1)}
-                    className="absolute left-0 top-1/2 flex h-7 w-7 -translate-x-1/3 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface-elevated text-ink shadow-sm transition-colors hover:text-brand"
+                    className="absolute left-0 top-1/2 flex h-7 w-7 -translate-x-1/3 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface-elevated text-ink shadow-sm transition-colors hover:text-tiktok"
                     aria-label="Scroll thumbnails back"
                 >
                     <IoChevronBack size={16} />
@@ -121,7 +121,7 @@ const ThumbnailStrip = ({ thumbnails, selectedIndex, onSelect, labelPrefix }: Th
                 <button
                     type="button"
                     onClick={() => scrollByPage(1)}
-                    className="absolute right-0 top-1/2 flex h-7 w-7 -translate-y-1/2 translate-x-1/3 items-center justify-center rounded-full border border-line bg-surface-elevated text-ink shadow-sm transition-colors hover:text-brand"
+                    className="absolute right-0 top-1/2 flex h-7 w-7 -translate-y-1/2 translate-x-1/3 items-center justify-center rounded-full border border-line bg-surface-elevated text-ink shadow-sm transition-colors hover:text-tiktok"
                     aria-label="Scroll thumbnails forward"
                 >
                     <IoChevronForward size={16} />

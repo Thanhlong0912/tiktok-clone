@@ -94,7 +94,7 @@ const DetailActionRail = ({
         count={formatCount(engagement.likesCount)}
         onClick={engagement.toggleLike}
       >
-        <AiFillHeart size={30} color={engagement.userLiked ? '#8b5cf6' : undefined} className={engagement.userLiked ? 'tt-pop' : ''} />
+        <AiFillHeart size={30} color={engagement.userLiked ? '#fe2c55' : undefined} className={engagement.userLiked ? 'tt-pop' : ''} />
       </RailButton>
 
       <RailButton
@@ -123,7 +123,7 @@ const DetailActionRail = ({
         count={formatCount(engagement.repostCount)}
         onClick={engagement.toggleRepost}
       >
-        <AiOutlineRetweet size={28} color={engagement.userReposted ? 'var(--tt-spark)' : undefined} />
+        <AiOutlineRetweet size={28} color={engagement.userReposted ? '#25f4ee' : undefined} />
       </RailButton>
 
       <RailButton label="Share" count={formatCount(engagement.sharesCount)} onClick={engagement.share}>

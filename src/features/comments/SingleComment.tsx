@@ -104,7 +104,7 @@ const SingleComment = ({
               every other comment would be noise. */}
           {comment.is_author_liked ? (
             <span
-              className="inline-flex items-center gap-1 text-brand"
+              className="inline-flex items-center gap-1 text-tiktok"
               title="Liked by the creator"
             >
               <FaHeart aria-hidden="true" size={11} />
@@ -154,7 +154,7 @@ const SingleComment = ({
         className="mt-1 flex w-8 shrink-0 flex-col items-center gap-0.5 text-ink-soft transition-colors hover:text-ink"
       >
         {comment.is_liked ? (
-          <AiFillHeart size={18} className="tt-pop text-brand" />
+          <AiFillHeart size={18} className="tt-pop text-tiktok" />
         ) : (
           <AiOutlineHeart size={18} />
         )}

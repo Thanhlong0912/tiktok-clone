@@ -440,7 +440,8 @@ const PostMain = ({
                 commentCount: engagement.commentsCount,
                 isFollowing: engagement.isFollowing,
               }}
-              className="absolute right-4 top-[calc(env(safe-area-inset-top)+16px)] md:right-3 md:top-3"
+              // The theme button has the corner above it on a phone.
+              className="absolute right-4 top-[calc(env(safe-area-inset-top)+54px)] md:right-3 md:top-3"
             />
 
             <FeedPostCaption
