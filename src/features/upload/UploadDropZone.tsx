@@ -55,10 +55,10 @@ export default function UploadDropZone({
       onDragLeave={() => setIsDraggingOver(false)}
       onDrop={onDrop}
       className={`md:mx-0 mx-auto mt-4 mb-6 flex flex-col items-center justify-center w-full max-w-[260px] min-h-[470px] text-center p-6 border border-dashed rounded-[28px] bg-surface-elevated shadow-rail transition-colors hover:bg-surface-subtle cursor-pointer ${
-        isDraggingOver ? 'border-tiktok bg-surface-subtle' : 'border-line'
+        isDraggingOver ? 'border-brand bg-surface-subtle' : 'border-line'
       }`}
     >
-      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-tiktok/10 text-tiktok">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand/10 text-brand">
         <BiSolidCloudUpload size="30" />
       </span>
       <p className="mt-5 text-[17px] font-semibold text-ink">{title}</p>

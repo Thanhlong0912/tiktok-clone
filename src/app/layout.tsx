@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { APP_NAME } from '@/domain/brand'
 import { Inter } from 'next/font/google'
 import AllOverlays from './AllOverlays'
+import ErrorListener from './ErrorListener'
 import './globals.css'
 import UserProvider from '@/state/session'
 import ScrollToTopButton from '@/ui/ScrollToTopButton'
@@ -15,12 +17,12 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'TikTok Clone',
-    template: '%s · TikTok Clone',
+    default: APP_NAME,
+    template: `%s · ${APP_NAME}`,
   },
   description: 'Short-form video feed: watch, post, follow and comment.',
   openGraph: {
-    title: 'TikTok Clone',
+    title: APP_NAME,
     description: 'Short-form video feed: watch, post, follow and comment.',
     type: 'website',
   },
@@ -42,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         the family and globals.css fell back to system fonts anyway.
       */}
       <body className={`${inter.className} overflow-x-hidden bg-surface`}>
+        <ErrorListener />
         <UserProvider>
           <AllOverlays />
           {children}

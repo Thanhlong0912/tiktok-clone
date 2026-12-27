@@ -11,6 +11,7 @@ import { AccountPreview } from '@/domain/profile';
 import { searchAccounts, searchHashtagNames } from '@/data/search';
 import { createBucketUrl } from '@/data/storage/mediaUrl';
 import { debounce } from 'debounce';
+import Logo from '@/ui/Logo'
 import Avatar from '@/ui/Avatar';
 import ThemeToggle from './ThemeToggle';
 
@@ -108,8 +109,7 @@ const TopNav = () => {
       <div className={`mx-auto flex w-full items-center justify-between gap-4 px-4 `}>
 
         <Link href="/" className="shrink-0">
-          <img className="w-[115px] min-w-[115px] dark:hidden" src="/images/tiktok-logo.png" alt="TikTok" />
-          <img className="hidden w-[115px] min-w-[115px] dark:block" src="/images/tiktok-logo-white.png" alt="TikTok" />
+          <Logo />
         </Link>
 
         <div

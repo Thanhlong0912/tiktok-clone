@@ -124,7 +124,7 @@ const DetailControlBar = ({
           className="group flex h-5 cursor-pointer touch-none items-center rounded outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           <div className="relative h-1 w-full rounded-full bg-white/30 transition-[height] group-hover:h-1.5">
-            <div className="h-full rounded-full bg-tiktok" style={{ width: `${progress}%` }} />
+            <div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} />
             <span
               className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover:opacity-100"
               style={{ left: `${progress}%` }}

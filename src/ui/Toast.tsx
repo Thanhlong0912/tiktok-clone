@@ -53,7 +53,7 @@ const ToastHost = () => {
             <Icon
               aria-hidden="true"
               size={18}
-              className={`shrink-0 ${toast.kind === 'error' ? 'text-tiktok' : 'text-tiktok-cyan'}`}
+              className={`shrink-0 ${toast.kind === 'error' ? 'text-brand' : 'text-spark'}`}
             />
             <span className="line-clamp-2 break-words">{toast.message}</span>
           </div>

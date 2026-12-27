@@ -1,4 +1,5 @@
 import ClientOnly from '@/ui/ClientOnly'
+import { APP_NAME } from '@/domain/brand'
 import { useUser } from '@/state/session'
 import { useGeneralStore } from '@/state/ui'
 import { usePostStore } from '@/state/posts'
@@ -107,7 +108,7 @@ const SideNavMain = () => {
             {/* The only route to the blocked and muted lists. Without it a
                 block was irreversible from anywhere in the app. */}
             <MenuItem
-              label="Privacy"
+              label="Settings"
               href="/settings/privacy"
               icon={IoSettingsOutline}
               iconActive={IoSettings}
@@ -125,7 +126,7 @@ const SideNavMain = () => {
             </p>
             <button
               onClick={() => useGeneralStore.getState().setIsLoginOpen(true)}
-              className="mt-3 w-full rounded-md border border-accent-ink py-2 text-[15px] font-semibold text-accent-ink transition-colors hover:bg-tiktok/5"
+              className="mt-3 w-full rounded-md border border-accent-ink py-2 text-[15px] font-semibold text-accent-ink transition-colors hover:bg-brand/5"
             >
               Log in
             </button>
@@ -180,10 +181,7 @@ const SideNavMain = () => {
         <div className="mt-2 hidden border-b border-line lg:block lg:mx-2" />
 
         <div className="hidden px-2 text-[11px] leading-4 text-ink-soft lg:block">
-          <p className="pt-4">About Newsroom TikTok Shop Contact Careers ByteDance</p>
-          <p className="pt-3">TikTok for Good Advertise Developers Transparency TikTok Rewards</p>
-          <p className="pt-3">Help Safety Terms Privacy Creator Portal Community Guidelines</p>
-          <p className="pt-4">© {new Date().getFullYear()} TikTok Clone</p>
+          <p className="pt-4">© {new Date().getFullYear()} {APP_NAME}</p>
         </div>
       </div>
     </nav>

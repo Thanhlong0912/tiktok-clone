@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { APP_NAME } from '@/domain/brand'
 import { fetchPostCard, toMetadata } from '@/data/linkPreviews'
 import PostDetail from '@/features/post-detail/PostDetail'
 
@@ -18,7 +19,7 @@ interface PostPageProps {
 export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
   return toMetadata(await fetchPostCard(params.postId), {
     title: 'Video',
-    description: 'Watch this video on TikTok Clone.',
+    description: `Watch this video on ${APP_NAME}.`,
   })
 }
 

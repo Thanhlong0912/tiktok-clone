@@ -9,7 +9,7 @@ export default function LivePage() {
     <MainLayout>
       <div className="mx-auto w-full max-w-[1140px] px-4 pb-24 pt-[76px] md:pl-[80px] lg:pl-[240px]">
         <div className="flex items-center gap-2">
-          <RiLiveFill className="text-tiktok" size={26} />
+          <RiLiveFill className="text-brand" size={26} />
           <h1 className="text-[24px] font-bold text-ink">LIVE</h1>
         </div>
 
