@@ -192,19 +192,19 @@ const main = async () => {
         createdIds.push(data.user.id)
     }
 
-    // handle_new_user creates the profile row; fill in the bio it cannot know.
-    await insertAll(
-        db,
-        'profiles',
-        plan.users.map((user, i) => ({
-            user_id: createdIds[i],
-            name: user.name,
-            image: 'placeholder-avatar.png',
-            bio: user.bio,
-        })),
-        'user_id',
-        true
-    )
+    // handle_new_user has made each profile row, with a handle. Update, not upsert:
+    // an upsert without a handle is refused even when the row exists (0011).
+    for (let i = 0; i < plan.users.length; i += 1) {
+        const { name, bio } = plan.users[i]
+        const { error } = await db
+            .from('profiles')
+            .update({ name, bio, image: 'placeholder-avatar.png' })
+            .eq('user_id', createdIds[i])
+            .select('user_id')
+            .single()
+        if (error) throw new Error(`profiles: ${error.message}`)
+    }
+    console.log(`  profiles: ${plan.users.length} rows`)
 
     // Authors are seeded accounts only (so --clean cascades everything away);
     // actors additionally include real accounts, which follow and watch.
