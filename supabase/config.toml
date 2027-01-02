@@ -1,0 +1,67 @@
+# The local stack: `supabase start`, then see "Local" in docs/operations.md.
+# Development only. Staging and production are set up in the dashboard, and
+# nothing here reaches them unless somebody runs `supabase config push`. Don't.
+project_id = "tiktok-clone"
+
+[api]
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[storage]
+file_size_limit = "50MiB"
+
+[storage.s3_protocol]
+enabled = true
+
+# Every email the local stack sends lands here instead: http://127.0.0.1:54324
+[inbucket]
+enabled = true
+port = 54324
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:*/**", "http://127.0.0.1:*/**"]
+minimum_password_length = 8
+
+[auth.rate_limit]
+email_sent = 100
+
+[auth.email]
+enable_signup = true
+# Off on purpose, here and in the hosted projects: on, Supabase refuses the
+# password of an account whose email is not confirmed, so it could not be used
+# while pending. Migration 0023 keeps the status instead.
+enable_confirmations = false
+max_frequency = "5s"
+otp_expiry = 3600
+
+# The same email from either template: which one is sent depends on the setting above.
+[auth.email.template.magic_link]
+subject = "Verify your email address"
+content_path = "./supabase/templates/verify_email.html"
+
+[auth.email.template.confirmation]
+subject = "Verify your email address"
+content_path = "./supabase/templates/verify_email.html"
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false

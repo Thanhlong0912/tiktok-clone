@@ -8,6 +8,12 @@
 | Vercel | Production variables | Preview variables |
 | On this computer | `.env` (backup, media scripts) | `.env.development.local` (`npm run dev`, `npm run seed`) |
 
+## Local
+
+`npm run dev:local` runs the app against a Supabase on this computer (`supabase/config.toml`), with no keys to set.
+It needs Docker and the Supabase CLI. Emails are not sent: read them, and open their links, at
+<http://127.0.0.1:54324>. `supabase stop` ends it, and `supabase db reset --local` empties it.
+
 Apply a migration to staging first. A free project pauses after a week without use; restore it in the dashboard.
 
 ## Backup
@@ -39,13 +45,31 @@ it fails, and stops the schedule after 60 days without activity in the repo.
 
 ## Email
 
-Password reset does nothing for real people until this is done. Supabase's own mail server only writes to members of
-the Supabase team, a few times an hour.
+Verifying an address and resetting a password do nothing for real people until this is done, in each project.
+Supabase's own mail server only writes to members of the Supabase team, a few times an hour. All of it is set in the
+dashboard under Authentication. The app has no SMTP settings or secrets of its own.
 
-1. Supabase → Authentication → SMTP: a mail service (Resend, Brevo, SES…) and a sender name.
-2. Authentication → URL Configuration: Site URL = the production address, and `<that address>/reset-password` under
-   Redirect URLs. A link to an address that is not listed goes to the Site URL; the app opens the form from there too.
-3. Try "Forgot password?" with an address that is not on the Supabase team.
+1. Apply migration 0023 and deploy the app that comes with it.
+2. URL Configuration. A link to an address that is not listed goes to the Site URL, so a wrong one sends everybody there.
+
+   | | Production | Staging |
+   | --- | --- | --- |
+   | Site URL | the production address | `http://localhost:3000` |
+   | Redirect URLs | `<production address>/verify-email`, `<production address>/reset-password` | `http://localhost:3000/**`, and the preview addresses |
+
+3. SMTP: a mail service (Resend, Brevo, SES…) and a sender name. Then raise the limit on emails under Rate Limits.
+4. Email Templates: paste `supabase/templates/verify_email.html` into both "Magic link" and "Confirm sign up", with the
+   subject "Verify your email address".
+5. Last, Sign In / Providers → Email: turn "Confirm email" off. While it is on, nobody can log in before opening the link.
+6. Register with an address that is not on the Supabase team, and try "Forgot password?" with it.
+
+An account is PENDING until the link is used: everything works except uploading. The link works once, until "Email OTP
+expiration" has passed, and a newer one replaces it. To make an account active by hand:
+
+```sql
+update public.email_verifications set verified_at = now()
+ where user_id = (select id from auth.users where email = '...');
+```
 
 ## CAPTCHA
 

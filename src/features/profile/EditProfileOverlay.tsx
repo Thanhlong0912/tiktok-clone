@@ -17,6 +17,7 @@ import { uploadAvatar } from '@/services/avatar';
 import { createBucketUrl } from '@/data/storage/mediaUrl';
 import { deletePreviousAvatar } from '@/services/avatar';
 import { showToast } from '@/browser/toast';
+import { UPLOAD_BLOCKED_MESSAGE } from '@/domain/accountStatus';
 import { handleError } from '@/domain/handle';
 import { checkHandleAvailable, setHandle } from '@/data/handles';
 import type { FieldError } from '@/ui/fieldError'
@@ -56,6 +57,8 @@ const EditProfileOverlay = () => {
     const [error, setError] = useState<FieldError | null>(null)
 
     const userId = contextUser?.user?.id
+    // A photo is an upload, and the database refuses it too.
+    const isPending = contextUser?.user?.accountStatus === 'PENDING'
 
     /**
      * Read straight from get_profile, so the form opens with what is saved
@@ -341,14 +344,16 @@ const EditProfileOverlay = () => {
                         }}
                         className="space-y-5"
                     >
-                        <div className="flex justify-center">
+                        <div className="flex flex-col items-center">
                             {/* The input is hidden from view, not from the keyboard;
                                 the ring shows when it has focus. */}
-                            <label className="relative cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface">
+                            <label className={`relative rounded-full focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface ${isPending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                                 <span className="sr-only">Change profile photo</span>
                                 <input
                                     className="sr-only"
                                     type="file"
+                                    disabled={isPending}
+                                    aria-describedby={isPending ? 'edit-profile-photo-hint' : undefined}
                                     onChange={getUploadedImage}
                                     accept="image/png, image/jpeg, image/jpg"
                                 />
@@ -360,6 +365,11 @@ const EditProfileOverlay = () => {
                                     <BsPencil size="16" />
                                 </span>
                             </label>
+                            {isPending ? (
+                                <p id="edit-profile-photo-hint" className="mt-2 text-center text-[13px] text-ink-soft">
+                                    {UPLOAD_BLOCKED_MESSAGE}
+                                </p>
+                            ) : null}
                         </div>
 
                         <TextField

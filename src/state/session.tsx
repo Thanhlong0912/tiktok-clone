@@ -2,7 +2,18 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { isRecoveryLink, onSessionChange, readCurrentUser, RESET_PASSWORD_PATH, signIn, signOut, signUp } from '@/data/auth';
+import {
+  fetchAccountStatus,
+  isRecoveryLink,
+  isVerificationLink,
+  onSessionChange,
+  readCurrentUser,
+  RESET_PASSWORD_PATH,
+  signIn,
+  signOut,
+  signUp,
+  VERIFY_EMAIL_PATH,
+} from '@/data/auth';
 import { shouldCheckUser, type VerifiedUser } from '@/data/authUser';
 import { fetchProfile } from '@/data/profiles';
 import { setHasViewer } from '@/data/viewerSignals';
@@ -18,7 +29,8 @@ export interface UserContextTypes {
    * signed-in visitor whose session simply has not loaded yet.
    */
   isCheckingUser: boolean;
-  register: (name: string, email: string, password: string, captchaToken?: string) => Promise<void>;
+  /** Resolves to whether they are signed in now -- see signUp. */
+  register: (name: string, email: string, password: string, captchaToken?: string) => Promise<boolean>;
   login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   checkUser: () => Promise<void>;
@@ -58,21 +70,35 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         return
       }
 
-      const profile = await fetchProfile(authUser.id)
-        .then((row) => row ?? NO_PROFILE)
-        .catch((error) => {
+      const [profile, accountStatus] = await Promise.all([
+        fetchProfile(authUser.id)
+          .then((row) => row ?? NO_PROFILE)
+          .catch((error) => {
+            console.error(error)
+            return null
+          }),
+        fetchAccountStatus().catch((error) => {
           console.error(error)
-          return null
-        })
+          return undefined
+        }),
+      ])
       if (isStale()) return
-      if (profile) verifiedRef.current = { id: authUser.id, at: Date.now() }
+      // Not while pending: coming back to this tab from the inbox then checks
+      // again, and finds the account active.
+      if (profile && accountStatus === 'ACTIVE') verifiedRef.current = { id: authUser.id, at: Date.now() }
 
       setUser((current) => {
+        const known = current?.id === authUser.id ? current : null
+        const account = {
+          email: authUser.email ?? '',
+          accountStatus: accountStatus ?? known?.accountStatus,
+        }
         // Signed in, but the profile did not load: keep the one on screen.
-        if (!profile && current?.id === authUser.id) return current
+        if (!profile && known) return { ...known, ...account }
 
         return {
           id: authUser.id,
+          ...account,
           name: profile?.name || authUser.user_metadata?.name,
           bio: profile?.bio ?? '',
           image: profile?.image ?? '',
@@ -90,7 +116,8 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     checkUser().then(() => {
       // Supabase sends the link to the home page when the right address is not
       // on its list of allowed ones. It would sign them in and stop there.
-      if (isRecoveryLink && window.location.pathname !== RESET_PASSWORD_PATH) router.push(RESET_PASSWORD_PATH)
+      const target = isRecoveryLink ? RESET_PASSWORD_PATH : isVerificationLink ? VERIFY_EMAIL_PATH : null
+      if (target && window.location.pathname !== target) router.push(target)
     })
 
     return onSessionChange((event, userId) => {
@@ -104,8 +131,9 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const register = useCallback(async (name: string, email: string, password: string, captchaToken?: string) => {
     try {
-      await signUp(name, email, password, captchaToken)
-      await checkUser()
+      const isSignedIn = await signUp(name, email, password, captchaToken)
+      if (isSignedIn) await checkUser()
+      return isSignedIn
     } catch (error) {
       console.error(error);
       throw error;

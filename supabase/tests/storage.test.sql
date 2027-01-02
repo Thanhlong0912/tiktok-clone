@@ -29,6 +29,10 @@ grant all on storage.objects to anon, authenticated;
 create unique index on storage.objects (bucket_id, name);
 grant execute on all functions in schema pg_temp to anon, authenticated;
 
+-- Uploading needs a verified email address (0023, and its own test).
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'me@storage.test');
+update public.email_verifications set verified_at = now() where user_id = '00000000-0000-0000-0000-0000000000a1';
+
 insert into storage.objects (bucket_id, name, owner) values
     ('media', 'video/theirs', '00000000-0000-0000-0000-0000000000b2'),
     ('media', 'placeholder-avatar.png', null);
