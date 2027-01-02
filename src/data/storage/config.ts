@@ -2,8 +2,15 @@ const projectRefError = (supabaseUrl: string): Error =>
     new Error(
         `Cannot derive a project ref from "${supabaseUrl}". ` +
         'The S3 storage layer requires a hosted Supabase project url of the ' +
-        'form https://<project-ref>.supabase.co'
+        'form https://<project-ref>.supabase.co, or the local stack'
     )
+
+/** The stack `supabase start` runs on this computer. */
+const isLocalStack = (hostname: string): boolean =>
+    hostname === '127.0.0.1' || hostname === 'localhost'
+
+/** What its storage server calls its only project. */
+const LOCAL_PROJECT_REF = 'stub'
 
 export const getProjectRef = (supabaseUrl: string): string => {
     let hostname: string
@@ -16,6 +23,8 @@ export const getProjectRef = (supabaseUrl: string): string => {
         throw projectRefError(supabaseUrl)
     }
 
+    if (isLocalStack(hostname)) return LOCAL_PROJECT_REF
+
     if (!hostname.endsWith('.supabase.co')) {
         throw projectRefError(supabaseUrl)
     }
@@ -24,7 +33,10 @@ export const getProjectRef = (supabaseUrl: string): string => {
 }
 
 export const getS3Endpoint = (supabaseUrl: string): string => {
-    return `https://${getProjectRef(supabaseUrl)}.storage.supabase.co/storage/v1/s3`
+    const projectRef = getProjectRef(supabaseUrl)
+    if (projectRef === LOCAL_PROJECT_REF) return new URL('/storage/v1/s3', supabaseUrl).href
+
+    return `https://${projectRef}.storage.supabase.co/storage/v1/s3`
 }
 
 export const getPublicBaseUrl = (

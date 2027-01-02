@@ -17,7 +17,11 @@ describe('getProjectRef', () => {
     })
 
     it('throws a clear error for a host that is not a hosted supabase project', () => {
-        expect(() => getProjectRef('http://127.0.0.1:54321')).toThrow(/hosted Supabase project/)
+        expect(() => getProjectRef('https://supabase.example.com')).toThrow(/hosted Supabase project/)
+    })
+
+    it('knows the local stack', () => {
+        expect(getProjectRef('http://127.0.0.1:54321')).toBe('stub')
     })
 
     it('throws the same crafted error for a value that is not a url at all', () => {
@@ -31,6 +35,10 @@ describe('getS3Endpoint', () => {
         expect(getS3Endpoint('https://abcdefghijkl.supabase.co')).toBe(
             'https://abcdefghijkl.storage.supabase.co/storage/v1/s3'
         )
+    })
+
+    it('stays on the same address for the local stack', () => {
+        expect(getS3Endpoint('http://127.0.0.1:54321')).toBe('http://127.0.0.1:54321/storage/v1/s3')
     })
 })
 

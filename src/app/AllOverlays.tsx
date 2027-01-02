@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useGeneralStore } from "@/state/ui";
 import AuthOverlay from "@/features/auth/AuthOverlay";
+import EmailPendingBanner from "@/features/auth/EmailPendingBanner";
 import ClientOnly from "@/ui/ClientOnly";
 import ToastHost from "@/ui/Toast";
 
@@ -18,6 +19,7 @@ export default function AllOverlays() {
         <ClientOnly>
           {isLoginOpen ? <AuthOverlay /> : null}
           {isEditProfileOpen ? <EditProfileOverlay /> : null}
+          <EmailPendingBanner />
           <ToastHost />
         </ClientOnly>
     </>

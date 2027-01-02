@@ -1,6 +1,11 @@
+import type { AccountStatus } from './accountStatus'
+
 /** The signed-in viewer, as the UI needs them. */
 export interface User {
   id: string,
+  email: string,
+  /** Missing when it could not be read. The database refuses what it must either way. */
+  accountStatus?: AccountStatus,
   name: string,
   bio: string,
   image: string,

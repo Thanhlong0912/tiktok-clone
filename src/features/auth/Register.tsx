@@ -7,6 +7,8 @@ import { useUser } from '@/state/session';
 import { useRouter } from 'next/navigation';
 import { useGeneralStore } from '@/state/ui';
 import useCaptcha from '@/ui/useCaptcha'
+import { showToast } from '@/browser/toast'
+import { sendVerificationEmail } from '@/data/auth'
 import { authErrorMessage } from '@/domain/authError'
 import { isValidEmail } from '@/domain/email'
 import { findPasswordError } from '@/domain/password'
@@ -26,6 +28,7 @@ const Register = () => {
   const [password, setPassword] = useState<string | ''>('');
   const [confirmPassword, setConfirmPassword] = useState<string | ''>('');
   const [error, setError] = useState<FieldError | null>(null)
+  const [sentTo, setSentTo] = useState<string>('')
 
   const errorFor = (type: string) => (error?.type === type ? error.message : '')
 
@@ -49,7 +52,22 @@ const Register = () => {
 
     try {
         setLoading(true)
-        await contextUser.register(name, email, password, await captcha.getToken())
+        const isSignedIn = await contextUser.register(name, email, password, await captcha.getToken())
+        if (!isSignedIn) {
+          setLoading(false)
+          setSentTo(email.trim())
+          return
+        }
+
+        // The account exists by now, so a failure here is not a failed sign-up:
+        // pressing Register again could only say the address is taken.
+        try {
+          await sendVerificationEmail(email, await captcha.getToken())
+          showToast('Account created. Check your inbox to verify your email.')
+        } catch (error) {
+          console.error(error)
+          showToast('Account created, but the verification email could not be sent. Use Resend to try again.', 'error')
+        }
         setLoading(false)
         setIsLoginOpen(false)
         router.refresh()
@@ -58,6 +76,18 @@ const Register = () => {
         setLoading(false)
         setError({ type: 'form', message: authErrorMessage(error) })
     }
+  }
+
+  if (sentTo) {
+    return (
+      <div role="status" className="px-6 text-center">
+        <h1 className="mb-4 text-[28px] font-bold text-ink">Check your email</h1>
+        <p className="break-words text-[15px] leading-6 text-ink-soft">
+          We sent a link to <span className="font-semibold text-ink">{sentTo}</span>. Open it to verify your
+          address and log in. Look in Spam or Junk too.
+        </p>
+      </div>
+    )
   }
 
   return (

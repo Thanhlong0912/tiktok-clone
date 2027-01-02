@@ -7,6 +7,8 @@ import { FiLogOut } from "react-icons/fi"
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@/state/session';
 import { useGeneralStore } from '@/state/ui';
+import { showToast } from '@/browser/toast';
+import { UPLOAD_BLOCKED_MESSAGE } from '@/domain/accountStatus';
 import { AccountPreview } from '@/domain/profile';
 import { searchAccounts, searchHashtagNames } from '@/data/search';
 import { createBucketUrl } from '@/data/storage/mediaUrl';
@@ -93,7 +95,10 @@ const TopNav = () => {
     }
   }, 500), [])
 
+  const isPending = userContext?.user?.accountStatus === 'PENDING'
+
   const goTo = () => {
+    if (isPending) return showToast(UPLOAD_BLOCKED_MESSAGE, 'error')
     // `user` is null both before and after the auth check settles, so
     // prompting on null alone showed the login overlay to a signed-in visitor
     // who clicked Upload in the moment before their session loaded. While the
@@ -195,7 +200,9 @@ const TopNav = () => {
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => goTo()}
-            className="hidden items-center gap-1 rounded-md border border-line px-2.5 py-[7px] text-ink transition-colors hover:bg-surface-subtle md:flex"
+            // Not `disabled`: pressing it has to say why.
+            aria-disabled={isPending || undefined}
+            className="hidden items-center gap-1 rounded-md border border-line px-2.5 py-[7px] text-ink transition-colors hover:bg-surface-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50 md:flex"
           >
             <AiOutlinePlus size={20} />
             <span className="text-[15px] font-medium">Upload</span>
