@@ -8,6 +8,9 @@ const nextConfig = {
   poweredByHeader: false,
   // The app uses plain <img>, so nothing needs /_next/image.
   images: { unoptimized: true },
+  // Wait for the link preview tags for everyone, as Next 13 did. By default only
+  // crawlers Next knows get them in <head>, which leaves out Zalo and Telegram.
+  htmlLimitedBots: /.*/,
   // `next dev` would otherwise write an AGENTS.md into the repository.
   agentRules: false,
   experimental: { agentUpgrade: false },
