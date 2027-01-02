@@ -38,7 +38,6 @@ export interface SeedOptions {
 export interface PlannedUser {
   index: number
   email: string
-  password: string
   name: string
   bio: string
 }
@@ -148,7 +147,6 @@ export function planSeed(options: SeedOptions): SeedPlan {
       // The seed.local.test domain is reserved for these accounts so the
       // script can find and delete exactly what it created.
       email: `seed${i}@seed.local.test`,
-      password: `seed-pw-${options.seed}-${i}`,
       name: `${first} ${last}`,
       bio: `${topic} creator. seeded account.`,
     })
