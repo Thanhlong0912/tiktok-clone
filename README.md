@@ -231,6 +231,7 @@ Unless `.env` points at a local stack, both stop and ask you to name the project
 about to change, with `--project=<ref>`. Do not name your production project here.
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Use `localhost`, not `127.0.0.1`: Next.js refuses live reload for any other host.
 
 The code is organised in layers, described in [docs/architecture.md](docs/architecture.md) and enforced by
 `src/architecture.test.ts`. How the system is meant to grow, the public API and the caching rules are in
