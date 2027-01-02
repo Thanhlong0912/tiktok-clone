@@ -97,7 +97,7 @@ Chỉ có `GET`, chỉ có dữ liệu công khai. Thành công trả `{ "data",
 | `/api/v1/posts/:id` | | 30 giây |
 | `/api/v1/posts/:id/comments` | `cursor`, `limit` ≤ 50 | 15 giây |
 | `/api/v1/posts/:id/captions` | | 60 giây |
-| `/api/v1/comments/:id/replies` | `cursor`, `limit` ≤ 50 | 15 giây |
+| `/api/v1/comments/:id/replies` | `cursor`, `limit` ≤ 30 | 15 giây |
 | `/api/v1/users/:id` | | 60 giây |
 | `/api/v1/users/:id/posts` | `tab`, `cursor`, `limit` ≤ 48 | 60 giây |
 | `/api/v1/hashtags/:tag/posts` | `cursor`, `limit` ≤ 48 | 60 giây |
@@ -234,4 +234,5 @@ Quay lui: deploy bản trước là đủ cho phần code. Nếu cần bỏ 0018
 - Từ khóa 2 ký tự quá ngắn cho index trigram nên vẫn đọc cả bảng.
 - Khóa anon là công khai, nên ai cố ý vẫn gọi được PostgREST trực tiếp. Chặn lưu lượng ở
   mức đó cần tường lửa trước database, không phải thay đổi trong app.
-- Giám sát lỗi, nâng cấp Next.js 13.5.4, sinh kiểu từ database.
+- Nâng cấp Next.js lên bản chính mới hơn (13.5.11 là bản vá cuối của nhánh 13), sinh kiểu từ database.
+- Các lỗi và rủi ro còn lại: [audit-2027-01-02.md](audit-2027-01-02.md).
