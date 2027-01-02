@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
-import { StrictMode } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ImageSlideshow from './ImageSlideshow'
 

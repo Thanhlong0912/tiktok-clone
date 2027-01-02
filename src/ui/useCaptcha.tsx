@@ -44,7 +44,7 @@ function loadTurnstile(): Promise<Turnstile> {
  */
 export default function useCaptcha() {
   const containerRef = useRef<HTMLDivElement>(null)
-  const removeRef = useRef<() => void>()
+  const removeRef = useRef<(() => void) | undefined>(undefined)
 
   useEffect(() => {
     // Ready before they press the button. A failure is reported then.

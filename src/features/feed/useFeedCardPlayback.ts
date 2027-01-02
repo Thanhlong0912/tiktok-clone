@@ -6,8 +6,8 @@ import { useGeneralStore } from '@/state/ui'
 interface FeedCardPlaybackOptions {
   postId: string
   postIsImage: boolean
-  cardRef: RefObject<HTMLElement>
-  videoRef: RefObject<HTMLVideoElement>
+  cardRef: RefObject<HTMLElement | null>
+  videoRef: RefObject<HTMLVideoElement | null>
   isSoundEnabled: boolean
   /** True once the viewer has opened the post, when the card must stay paused. */
   isLeavingRef: RefObject<boolean>

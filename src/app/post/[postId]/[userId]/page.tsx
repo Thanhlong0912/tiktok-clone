@@ -3,7 +3,7 @@ import { fetchPostCard, toMetadata } from '@/data/linkPreviews'
 import PostDetail from '@/features/post-detail/PostDetail'
 
 interface PostPageProps {
-  params: { userId: string; postId: string }
+  params: Promise<{ userId: string; postId: string }>
 }
 
 /**
@@ -16,12 +16,13 @@ interface PostPageProps {
  * read, so a pasted post link unfurls as the post rather than as the app.
  */
 export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
-  return toMetadata(await fetchPostCard(params.postId), {
+  const { postId } = await params
+  return toMetadata(await fetchPostCard(postId), {
     title: 'Video',
     description: 'Watch this video on TikTok Clone.',
   })
 }
 
-export default function PostPage({ params }: PostPageProps) {
-  return <PostDetail params={params} />
+export default async function PostPage({ params }: PostPageProps) {
+  return <PostDetail params={await params} />
 }

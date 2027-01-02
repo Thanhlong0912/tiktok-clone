@@ -44,7 +44,7 @@ const cacheFor = (ttl: number) =>
   `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=${ttl}, stale-if-error=3600`
 
 export function publicRoute<T>({ query: allowed, ttl, read }: PublicRoute<T>) {
-  return async (request: Request, context: { params?: PathParams } = {}): Promise<Response> => {
+  return async (request: Request, context: { params?: Promise<PathParams> } = {}): Promise<Response> => {
     const query = new URL(request.url).searchParams
 
     // An unknown or repeated parameter would be a fresh cache entry for the same
@@ -55,7 +55,7 @@ export function publicRoute<T>({ query: allowed, ttl, read }: PublicRoute<T>) {
     }
 
     try {
-      const result = await read(query, context.params ?? {})
+      const result = await read(query, (await context.params) ?? {})
       if (result === null) return failure(400, 'invalid_parameter', 'A parameter has an invalid value')
       if (result === 'missing') return failure(404, 'not_found', 'Not found', cacheFor(ttl))
       return json(200, { data: result.data, next: result.next ?? null }, cacheFor(ttl))

@@ -8,7 +8,7 @@ import { useEffect, type RefObject } from 'react'
 const wheelGesture = { total: 0, lastAt: 0, navigatedAt: 0, hasNavigated: false }
 
 interface PlayerGestureOptions {
-  playerRef: RefObject<HTMLElement>
+  playerRef: RefObject<HTMLElement | null>
   goUp: () => void
   goDown: () => void
   togglePlay: () => void

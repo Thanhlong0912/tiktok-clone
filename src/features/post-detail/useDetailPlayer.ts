@@ -13,7 +13,7 @@ import { feedWatchSession } from '@/services/feedWatch'
 interface DetailPlayerOptions {
   postId: string
   postIsImage: boolean
-  videoRef: RefObject<HTMLVideoElement>
+  videoRef: RefObject<HTMLVideoElement | null>
 }
 
 /** Playback of the open post: position, pausing, seeking, and what the card shows. */

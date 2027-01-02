@@ -55,7 +55,7 @@ export default function useDialog<T extends HTMLElement = HTMLDivElement>({
   isOpen,
   onClose,
   isModal = true,
-}: UseDialogOptions): RefObject<T> {
+}: UseDialogOptions): RefObject<T | null> {
   const panelRef = useRef<T>(null)
 
   // Callers pass inline functions. Depending on onClose would close and reopen
