@@ -39,8 +39,9 @@ const main = () => {
             '-l', path.join(server, 'log'), '-w', 'start'], { env })
 
         sql(env, ['-f', STUB])
-        // Supabase's real sign-in tables in place of the stub's three columns.
-        sql(env, ['-c', 'drop table auth.users'])
+        // Supabase's real sign-in tables in place of the stub's few columns.
+        // Cascade: the stub's auth.sessions points at auth.users. Only that goes.
+        sql(env, ['-c', 'drop table auth.users cascade'])
         sql(env, ['-f', path.join(backup, 'auth-tables.sql')])
         sql(env, ['-c', 'alter table auth.users add primary key (id)'])
 

@@ -5,6 +5,7 @@
  * Uses the service role key, so it bypasses RLS and can write post_views and
  * counters directly. Never point it at production: on anything but a local
  * stack it stops unless --project=<ref> names the project it will change.
+ * npm run seed reads .env.development.local, which is the staging project.
  *
  *   npm run seed          -- create ~25 users and ~250 posts
  *   npm run seed -- --clean   -- delete everything it previously created
@@ -13,6 +14,7 @@
  * exactly what to remove without touching real accounts.
  */
 
+import { randomBytes } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { confirmTarget } from '../confirmTarget'
 import { planSeed, type SeedMedia, type SeedPlan } from './plan'
@@ -172,11 +174,14 @@ const main = async () => {
     console.log(`Borrowing ${media.length} distinct clips from existing posts.`)
 
     console.log(`Creating ${plan.users.length} accounts...`)
+    // New every time: this repository is public, so a password written in it, or
+    // worked out by it, would open these accounts to anyone.
+    const password = randomBytes(18).toString('base64url')
     const createdIds: string[] = []
     for (const user of plan.users) {
         const { data, error } = await db.auth.admin.createUser({
             email: user.email,
-            password: user.password,
+            password,
             email_confirm: true,
             user_metadata: { name: user.name },
         })
@@ -185,6 +190,8 @@ const main = async () => {
             // Already exists from a previous run -- reuse it.
             const existing = (await listSeedUsers(db)).filter((u) => u.email === user.email)[0]
             if (!existing) throw error
+            const { error: updateError } = await db.auth.admin.updateUserById(existing.id, { password })
+            if (updateError) throw updateError
             createdIds.push(existing.id)
             continue
         }
@@ -192,19 +199,19 @@ const main = async () => {
         createdIds.push(data.user.id)
     }
 
-    // handle_new_user creates the profile row; fill in the bio it cannot know.
-    await insertAll(
-        db,
-        'profiles',
-        plan.users.map((user, i) => ({
-            user_id: createdIds[i],
-            name: user.name,
-            image: 'placeholder-avatar.png',
-            bio: user.bio,
-        })),
-        'user_id',
-        true
-    )
+    // handle_new_user has made each profile row, with a handle. Update, not upsert:
+    // an upsert without a handle is refused even when the row exists (0011).
+    for (let i = 0; i < plan.users.length; i += 1) {
+        const { name, bio } = plan.users[i]
+        const { error } = await db
+            .from('profiles')
+            .update({ name, bio, image: 'placeholder-avatar.png' })
+            .eq('user_id', createdIds[i])
+            .select('user_id')
+            .single()
+        if (error) throw new Error(`profiles: ${error.message}`)
+    }
+    console.log(`  profiles: ${plan.users.length} rows`)
 
     // No inbox to open a link in, so they are made active here (0023).
     await insertAll(
@@ -305,7 +312,7 @@ const main = async () => {
 
     console.log('\nSeed complete. Log in as any seeded account with:')
     console.log(`  email:    ${plan.users[0].email}`)
-    console.log(`  password: ${plan.users[0].password}`)
+    console.log(`  password: ${password}`)
 }
 
 main().catch((error) => {
