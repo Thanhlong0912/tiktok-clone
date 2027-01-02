@@ -7,7 +7,7 @@
     "dev:local": "scripts/dev-local.sh",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "test:db": "scripts/test-db.sh",
     "test:watch": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest",
