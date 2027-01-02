@@ -103,10 +103,27 @@ describe('useExploreGrid', () => {
   })
 
   it('offers nothing more after a first page that came back short', async () => {
-    vi.mocked(fetchFeed).mockResolvedValueOnce(posts(5))
+    vi.mocked(searchAll).mockResolvedValueOnce(videos(5))
+    await search('cafe')
+    expect(grid.gridPosts).toHaveLength(5)
+    expect(grid.hasMoreGrid).toBe(false)
+  })
+
+  // At most two posts an author per page, so a short page is not the last.
+  it('the discover grid goes on until a page is empty', async () => {
+    vi.mocked(fetchFeed)
+      .mockResolvedValueOnce(posts(5))
+      .mockResolvedValueOnce(posts(2, 'next'))
+      .mockResolvedValueOnce([])
     await show('')
     await act(async () => grid.loadDiscover())
-    expect(grid.gridPosts).toHaveLength(5)
+    expect(grid.hasMoreGrid).toBe(true)
+
+    await act(async () => grid.loadMoreGrid())
+    expect(grid.gridPosts).toHaveLength(7)
+    expect(grid.hasMoreGrid).toBe(true)
+
+    await act(async () => grid.loadMoreGrid())
     expect(grid.hasMoreGrid).toBe(false)
   })
 })

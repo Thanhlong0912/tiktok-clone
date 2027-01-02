@@ -195,6 +195,20 @@ export default function useFeedScroller({
     setVisibleIndex((prev) => (prev === nextIndex ? prev : nextIndex))
   }, [loadMorePosts, cardHeight])
 
+  // A page of For You can be a post or two, which may not leave anything to
+  // scroll. So near the end the next page is also asked for without one.
+  useEffect(() => {
+    if (postCount > 0 && visibleIndex >= postCount - 2) void loadMorePosts()
+  }, [loadMorePosts, postCount, visibleIndex])
+
+  // Posts that arrive while the viewer waits at the end cause no scroll event,
+  // and the "down" button stayed disabled with a new post right below.
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    setIsFeedAtEnd(container.scrollHeight - container.scrollTop - container.clientHeight <= 2)
+  }, [postCount])
+
   const advanceFrom = useCallback((postId: string) => {
     if (!isAutoScrollEnabledRef.current) {
       return

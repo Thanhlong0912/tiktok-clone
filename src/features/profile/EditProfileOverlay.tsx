@@ -19,6 +19,7 @@ import { deletePreviousAvatar } from '@/services/avatar';
 import { showToast } from '@/browser/toast';
 import { UPLOAD_BLOCKED_MESSAGE } from '@/domain/accountStatus';
 import { handleError } from '@/domain/handle';
+import { MAX_NAME_LENGTH } from '@/domain/profile';
 import { checkHandleAvailable, setHandle } from '@/data/handles';
 import type { FieldError } from '@/ui/fieldError'
 
@@ -374,6 +375,7 @@ const EditProfileOverlay = () => {
 
                         <TextField
                             label="Name"
+                            maxLength={MAX_NAME_LENGTH}
                             name="userName"
                             autoComplete="name"
                             value={userName}

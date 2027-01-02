@@ -1,5 +1,8 @@
 import type { AccountStatus } from './accountStatus'
 
+/** What the forms accept. The database allows more, see migration 0024. */
+export const MAX_NAME_LENGTH = 50
+
 /** The signed-in viewer, as the UI needs them. */
 export interface User {
   id: string,

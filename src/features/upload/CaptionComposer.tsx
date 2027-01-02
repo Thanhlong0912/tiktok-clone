@@ -151,20 +151,24 @@ const CaptionComposer = ({
     }
   }, [activeToken?.kind, activeToken?.query])
 
+  const latestMentionRef = useRef<string>('')
   const searchMentions = useMemo(
     () =>
       debounce(async (query: string) => {
+        // Answers can arrive out of order, or after the mention was finished.
+        if (query !== latestMentionRef.current) return
         try {
           const res = await searchAccounts(query)
-          setRemoteMentionResults(res || [])
+          if (query === latestMentionRef.current) setRemoteMentionResults(res || [])
         } catch {
-          setRemoteMentionResults([])
+          if (query === latestMentionRef.current) setRemoteMentionResults([])
         }
       }, 300),
     []
   )
 
   useEffect(() => {
+    latestMentionRef.current = activeToken?.kind === 'mention' ? activeToken.query : ''
     if (activeToken?.kind === 'mention' && activeToken.query) {
       searchMentions(activeToken.query)
     } else {

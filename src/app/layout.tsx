@@ -11,7 +11,7 @@ import ThemeKeeper from '@/ui/ThemeKeeper'
 const inter = Inter({ subsets: ['latin'] })
 
 // Without this, Next resolves social image urls against http://localhost:3000
-// and warns on every build. Vercel sets NEXT_PUBLIC_SITE_URL per deployment.
+// and warns on every build. Set NEXT_PUBLIC_SITE_URL in Vercel (.env.example).
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
 export const metadata: Metadata = {
@@ -31,7 +31,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // ThemeInitializer sets the class before React starts, so the attributes of
+    // this one element never match what the server sent.
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/*
           In <head>, not <body>: this has to run before the first paint or the

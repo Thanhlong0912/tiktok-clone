@@ -20,6 +20,15 @@ import { patchPostInList, setAuthorFollowInList } from '@/domain/engagement';
  */
 
 const PAGE_SIZE = 8
+const USER_PAGE_SIZE = 24
+
+/**
+ * For You holds an author's third post back for a later page, so its pages can
+ * be short long before the end: only an empty one is the end. Following is a
+ * plain list, where a short page is the last.
+ */
+const mayHaveMore = (kind: FeedKind, count: number) =>
+    kind === 'for-you' ? count > 0 : count >= PAGE_SIZE
 
 interface PostStore {
     allPosts: PostWithProfile[];
@@ -30,7 +39,7 @@ interface PostStore {
      * apart from one that is still loading -- both used to render postById as
      * null, so a dead link spun forever.
      */
-    postByIdStatus: 'idle' | 'loading' | 'ready' | 'missing';
+    postByIdStatus: 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 
     feedKind: FeedKind;
     isFeedLoading: boolean;
@@ -39,6 +48,9 @@ interface PostStore {
     /** A page request failed. Distinct from "reached the end" -- see hasMore. */
     pageError: boolean;
     hasMore: boolean;
+    hasMoreUserPosts: boolean;
+    isUserPageLoading: boolean;
+    userPageError: boolean;
 
     setFeedKind: (kind: FeedKind) => void;
     setAllPosts: () => Promise<void>;
@@ -57,6 +69,8 @@ interface PostStore {
     setViewer: (viewerId: string | null) => void;
 
     setPostsByUser: (userId: string) => Promise<void>;
+    /** The next page of postsByUser. */
+    loadMoreUserPosts: () => Promise<void>;
     /** postsByUser is one shared slot; clear it when switching profiles. */
     clearUserPosts: () => void;
     setPostById: (postId: string) => Promise<void>;
@@ -107,6 +121,9 @@ export const usePostStore = create<PostStore>()(
         feedError: false,
         pageError: false,
         hasMore: true,
+        hasMoreUserPosts: false,
+        isUserPageLoading: false,
+        userPageError: false,
 
         setFeedKind: (kind: FeedKind) => {
             if (get().feedKind === kind) return
@@ -132,7 +149,7 @@ export const usePostStore = create<PostStore>()(
                 set({
                     allPosts: posts,
                     isFeedLoading: false,
-                    hasMore: posts.length >= PAGE_SIZE,
+                    hasMore: mayHaveMore(get().feedKind, posts.length),
                 })
             } catch (error) {
                 console.error(error)
@@ -174,7 +191,7 @@ export const usePostStore = create<PostStore>()(
                     set({
                         allPosts: get().allPosts.concat(fresh),
                         isPageLoading: false,
-                        hasMore: posts.length >= PAGE_SIZE,
+                        hasMore: mayHaveMore(state.feedKind, posts.length),
                     })
                 } catch (error) {
                     console.error(error)
@@ -316,13 +333,50 @@ export const usePostStore = create<PostStore>()(
         setPostsByUser: async (userId: string) => {
             const request = ++userPostsRequest
             const askedAs = viewerGeneration
-            const result = await fetchUserPosts(userId, 'posts', null)
+            const result = await fetchUserPosts(userId, 'posts', null, USER_PAGE_SIZE)
             if (request !== userPostsRequest) return
             if (askedAs !== viewerGeneration) return get().setPostsByUser(userId)
-            set({ postsByUser: result });
+            set({
+                postsByUser: result,
+                hasMoreUserPosts: result.length >= USER_PAGE_SIZE,
+                isUserPageLoading: false,
+                userPageError: false,
+            });
         },
 
-        clearUserPosts: () => set({ postsByUser: [] }),
+        loadMoreUserPosts: async () => {
+            const { postsByUser, hasMoreUserPosts, isUserPageLoading } = get()
+            const last = postsByUser[postsByUser.length - 1]
+            if (!last || !hasMoreUserPosts || isUserPageLoading) return
+
+            // Not a new request number: a first page asked for since makes this
+            // one out of date, not the other way round.
+            const request = userPostsRequest
+            const askedAs = viewerGeneration
+            const isStale = () => request !== userPostsRequest || askedAs !== viewerGeneration
+            set({ isUserPageLoading: true, userPageError: false })
+
+            try {
+                const page = await fetchUserPosts(last.user_id, 'posts', { ts: last.created_at, id: last.id }, USER_PAGE_SIZE)
+                if (isStale()) return
+                const known = new Set(get().postsByUser.map((post) => post.id))
+                set({
+                    postsByUser: get().postsByUser.concat(page.filter((post) => !known.has(post.id))),
+                    hasMoreUserPosts: page.length >= USER_PAGE_SIZE,
+                })
+            } catch (error) {
+                console.error(error)
+                if (!isStale()) set({ userPageError: true })
+            } finally {
+                if (request === userPostsRequest) set({ isUserPageLoading: false })
+            }
+        },
+
+        clearUserPosts: () => {
+            // An answer still on its way belongs to the profile being left.
+            userPostsRequest += 1
+            set({ postsByUser: [], hasMoreUserPosts: false, isUserPageLoading: false, userPageError: false })
+        },
 
         setPostById: async (postId: string) => {
             // Show the copy we already have while the fresh one loads. Anything
@@ -348,7 +402,8 @@ export const usePostStore = create<PostStore>()(
             } catch (error) {
                 console.error(error)
                 if (request !== postByIdRequest) return
-                set({ postByIdStatus: 'missing' })
+                // Not 'missing': the post may be fine, and trying again can work.
+                set({ postByIdStatus: 'error' })
             }
         },
     }))

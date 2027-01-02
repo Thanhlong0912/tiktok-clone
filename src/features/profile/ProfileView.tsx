@@ -5,6 +5,8 @@ import Avatar from "@/ui/Avatar"
 import Button from "@/ui/Button"
 import { buttonStyles } from "@/ui/buttonStyles"
 import ClientOnly from "@/ui/ClientOnly"
+import LoadMore from "@/ui/LoadMore"
+import useIsCurrent from "@/ui/useIsCurrent"
 import { Skeleton, SkeletonTiles } from "@/ui/Skeleton"
 import StateMessage from "@/ui/StateMessage"
 import Tabs, { TabPanel } from "@/ui/Tabs"
@@ -23,7 +25,7 @@ import { formatCount } from "@/domain/formatNumber"
 import { setFollowing } from "@/data/interactions"
 import { showToast } from "@/browser/toast"
 import Link from "next/link"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { BsPencil, BsPerson } from "react-icons/bs"
 import { FiShare } from "react-icons/fi"
 import { IoSettingsOutline } from "react-icons/io5"
@@ -32,6 +34,7 @@ import { IoSettingsOutline } from "react-icons/io5"
 type ProfileTab = 'posts' | 'liked' | 'saved' | 'reposts'
 
 const NO_POSTS: PostWithProfile[] = []
+const PAGE_SIZE = 24
 
 const EMPTY_TITLE: Record<ProfileTab, string> = {
     posts: 'No posts yet',
@@ -59,6 +62,13 @@ const Profile = ({ params }: { params: { id: string } }) => {
     // Every tab but 'posts', which lives in the store because deleting or liking
     // a post has to reach it.
     const [tabPosts, setTabPosts] = useState<Partial<Record<ProfileTab, PostWithProfile[]>>>({})
+    const hasMoreUserPosts = usePostStore((state) => state.hasMoreUserPosts)
+    const isUserPageLoading = usePostStore((state) => state.isUserPageLoading)
+    const userPageError = usePostStore((state) => state.userPageError)
+    const loadMoreUserPosts = usePostStore((state) => state.loadMoreUserPosts)
+    const [hasMoreTab, setHasMoreTab] = useState<boolean>(false)
+    const [isPagingTab, setIsPagingTab] = useState<boolean>(false)
+    const [pagingTabError, setPagingTabError] = useState<boolean>(false)
     const [isLoadingTab, setIsLoadingTab] = useState<boolean>(true)
     const [tabError, setTabError] = useState<boolean>(false)
     const isOwnProfile = viewerId == params?.id
@@ -103,6 +113,14 @@ const Profile = ({ params }: { params: { id: string } }) => {
         return () => { active = false }
     }, [params?.id, viewerId, summaryRevision])
 
+    // Saving closes the edit overlay, and its router.refresh() does not reach the
+    // header, which is client state: the old name and picture stayed on screen.
+    const wasEditingRef = useRef(false)
+    useEffect(() => {
+        if (wasEditingRef.current && !isEditProfileOpen) setSummaryRevision((current) => current + 1)
+        wasEditingRef.current = isEditProfileOpen
+    }, [isEditProfileOpen])
+
     /**
      * postsByUser is a single shared slot in the feed store, so navigating from
      * one profile to another rendered the PREVIOUS creator's grid until the new
@@ -125,13 +143,17 @@ const Profile = ({ params }: { params: { id: string } }) => {
         let active = true
         setIsLoadingTab(true)
         setTabError(false)
+        setHasMoreTab(false)
+        setPagingTabError(false)
 
         const load = async () => {
             if (activeTab === 'posts') return setPostsByUser(params.id)
 
             // 'saved' is enforced server-side rather than just hidden in the UI.
-            const posts = await fetchUserPosts(params.id, activeTab, null)
-            if (active) setTabPosts((current) => ({ ...current, [activeTab]: posts }))
+            const posts = await fetchUserPosts(params.id, activeTab, null, PAGE_SIZE)
+            if (!active) return
+            setTabPosts((current) => ({ ...current, [activeTab]: posts }))
+            setHasMoreTab(posts.length >= PAGE_SIZE)
         }
 
         load()
@@ -150,6 +172,38 @@ const Profile = ({ params }: { params: { id: string } }) => {
     }, [activeTab, params?.id, setPostsByUser, tabReloadKey, viewerId])
 
     const visiblePosts = activeTab === 'posts' ? postsByUser : tabPosts[activeTab] ?? NO_POSTS
+
+    const listKey = `${params?.id}:${activeTab}:${viewerId}:${tabReloadKey}`
+    const isCurrentList = useIsCurrent(listKey)
+
+    const loadMoreTab = useCallback(async () => {
+        const last = visiblePosts[visiblePosts.length - 1]
+        if (!last || isPagingTab) return
+
+        setIsPagingTab(true)
+        setPagingTabError(false)
+        try {
+            // The server goes on from when this post was liked, saved or
+            // reposted; the row only knows when it was posted (0025).
+            const page = await fetchUserPosts(params.id, activeTab, { ts: last.created_at, id: last.id }, PAGE_SIZE)
+            if (!isCurrentList(listKey)) return
+            setTabPosts((current) => {
+                const shown = current[activeTab] ?? []
+                const known = new Set(shown.map((post) => post.id))
+                return { ...current, [activeTab]: shown.concat(page.filter((post) => !known.has(post.id))) }
+            })
+            setHasMoreTab(page.length >= PAGE_SIZE)
+        } catch (error) {
+            console.error(error)
+            if (isCurrentList(listKey)) setPagingTabError(true)
+        } finally {
+            setIsPagingTab(false)
+        }
+    }, [activeTab, isCurrentList, isPagingTab, listKey, params.id, visiblePosts])
+
+    const paging = activeTab === 'posts'
+        ? { hasMore: hasMoreUserPosts, isLoading: isUserPageLoading, hasError: userPageError, onLoadMore: () => void loadMoreUserPosts() }
+        : { hasMore: hasMoreTab, isLoading: isPagingTab, hasError: pagingTabError, onLoadMore: () => void loadMoreTab() }
 
     // Saved is private to the profile owner; snap back if the viewer changes.
     useEffect(() => {
@@ -381,6 +435,7 @@ const Profile = ({ params }: { params: { id: string } }) => {
                                 </li>
                             ))}
                         </ul>
+                        <LoadMore key={listKey} {...paging} />
                     </AsyncContent>
                 </TabPanel>
             </ClientOnly>

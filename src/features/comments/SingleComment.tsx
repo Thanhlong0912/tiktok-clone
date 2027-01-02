@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import { timeAgo } from '@/domain/timeAgo'
 import { AiFillHeart, AiOutlineHeart } from 'react-icons/ai'
 import Avatar from '@/ui/Avatar'
@@ -40,9 +41,8 @@ type SingleCommentProps = {
  *   * The body goes through CaptionText, so #hashtags and @mentions inside a
  *     comment are links. They used to render as inert text here while the same
  *     tokens in the post caption directly above were clickable.
- *   * Deletion is confirmed by the caller, not by window.confirm() -- the old
- *     implementation used a native confirm() and a native alert() on failure,
- *     which are unstyled, unblockable and untestable.
+ *   * Deleting takes a second press, here in the row and not in
+ *     window.confirm(). It cannot be undone, and it takes the replies along.
  */
 const SingleComment = ({
   comment,
@@ -57,6 +57,7 @@ const SingleComment = ({
   onToggleReplies,
 }: SingleCommentProps) => {
   const isOwn = Boolean(viewerId) && viewerId === comment.user_id
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState<boolean>(false)
   const canExpand = !isReply && comment.reply_count > 0
 
   return (
@@ -112,10 +113,27 @@ const SingleComment = ({
             </span>
           ) : null}
 
-          {isOwn ? (
+          {isOwn && isConfirmingDelete && !isDeleting ? (
+            <span className="inline-flex items-center gap-3">
+              <button
+                autoFocus
+                onClick={() => {
+                  setIsConfirmingDelete(false)
+                  onDelete(comment)
+                }}
+                aria-label="Confirm deleting this comment"
+                className="-my-1 py-1 text-accent-ink hover:underline"
+              >
+                Delete
+              </button>
+              <button onClick={() => setIsConfirmingDelete(false)} className="-my-1 py-1 hover:text-ink">
+                Cancel
+              </button>
+            </span>
+          ) : isOwn ? (
             <button
               disabled={isDeleting}
-              onClick={() => onDelete(comment)}
+              onClick={() => setIsConfirmingDelete(true)}
               aria-label="Delete comment"
               className="-m-1.5 inline-flex items-center p-1.5 text-ink-soft hover:text-ink disabled:opacity-60"
             >

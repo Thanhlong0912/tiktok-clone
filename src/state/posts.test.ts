@@ -80,6 +80,80 @@ describe('responses that arrive late', () => {
   })
 })
 
+describe('where a list ends', () => {
+  const openFeed = async (kind: 'for-you' | 'following', count: number) => {
+    usePostStore.setState({ feedKind: kind })
+    void usePostStore.getState().refreshFeed()
+    requests.shift()!.resolve(page('p').slice(0, count))
+    await settle()
+  }
+  const loadMore = async (rows: unknown[]) => {
+    void usePostStore.getState().loadMorePosts()
+    requests.shift()!.resolve(rows)
+    await settle()
+  }
+
+  it('For You goes on after a short page and ends at an empty one', async () => {
+    await openFeed('for-you', 3)
+    expect(usePostStore.getState().hasMore).toBe(true)
+    await loadMore(page('q').slice(0, 2))
+    expect(usePostStore.getState().hasMore).toBe(true)
+    await loadMore([])
+    expect(usePostStore.getState().hasMore).toBe(false)
+  })
+
+  it('Following ends at a short page', async () => {
+    await openFeed('following', 3)
+    expect(usePostStore.getState().hasMore).toBe(false)
+    usePostStore.setState({ feedKind: 'for-you' })
+  })
+})
+
+describe('a profile longer than one page', () => {
+  const posts = (count: number, prefix: string) =>
+    Array.from({ length: count }, (_, i) => ({ id: `${prefix}${i}`, user_id: 'u', created_at: `t-${prefix}${i}` }))
+
+  beforeEach(async () => {
+    void usePostStore.getState().setPostsByUser('u')
+    requests.shift()!.resolve(posts(24, 'a'))
+    await settle()
+  })
+
+  it('goes on from the last post, without repeating one', async () => {
+    expect(usePostStore.getState().hasMoreUserPosts).toBe(true)
+    void usePostStore.getState().loadMoreUserPosts()
+    expect(requests[0].args).toEqual(['u', 'posts', { ts: 't-a23', id: 'a23' }, 24])
+    requests.shift()!.resolve([...posts(24, 'a').slice(23), ...posts(5, 'b')])
+    await settle()
+    expect(usePostStore.getState().postsByUser).toHaveLength(29)
+    expect(usePostStore.getState()).toMatchObject({ hasMoreUserPosts: false, isUserPageLoading: false })
+  })
+
+  it('a page for the profile that was left is dropped', async () => {
+    void usePostStore.getState().loadMoreUserPosts()
+    usePostStore.getState().clearUserPosts()
+    requests.shift()!.resolve(posts(5, 'b'))
+    await settle()
+    expect(usePostStore.getState()).toMatchObject({ postsByUser: [], isUserPageLoading: false })
+  })
+
+  it('a failed page can be tried again', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    void usePostStore.getState().loadMoreUserPosts()
+    requests.shift()!.reject(new Error('offline'))
+    await settle()
+    expect(usePostStore.getState()).toMatchObject({ userPageError: true, hasMoreUserPosts: true, isUserPageLoading: false })
+  })
+})
+
+it('a post that could not be fetched is not called missing', async () => {
+  vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+  void usePostStore.getState().setPostById('zzz')
+  requests.shift()!.reject(new Error('offline'))
+  await settle()
+  expect(usePostStore.getState().postByIdStatus).toBe('error')
+})
+
 const row = (id: string) => {
   const { allPosts, postsByUser, postById } = usePostStore.getState()
   return {

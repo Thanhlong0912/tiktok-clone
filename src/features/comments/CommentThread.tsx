@@ -25,6 +25,7 @@ import {
   unlikeComment,
 } from '@/data/comments'
 import {
+  MAX_COMMENT_LENGTH,
   applyCommentLike,
   bumpReplyCount,
   mergeCommentPage,
@@ -81,7 +82,7 @@ const CommentThread = ({
   heading = false,
   className = '',
 }: CommentThreadProps) => {
-  const { user } = useUser() || {}
+  const { user, isCheckingUser } = useUser() || {}
   const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
 
   const [comments, setComments] = useState<CommentNode[]>([])
@@ -107,6 +108,8 @@ const CommentThread = ({
   // ------------------------------------------------------------ top level
 
   useEffect(() => {
+    // Whose likes the rows carry is not known yet.
+    if (isCheckingUser) return
     let active = true
 
     // Reset everything on a post change: this component is reused as the feed
@@ -141,7 +144,7 @@ const CommentThread = ({
     return () => {
       active = false
     }
-  }, [postId, reloadKey])
+  }, [postId, reloadKey, viewerId, isCheckingUser])
 
   const isCurrentPost = useIsCurrent(postId)
 
@@ -339,9 +342,19 @@ const CommentThread = ({
     setIsSubmitting(true)
     try {
       await createComment(viewerId, postId, text, parent?.id ?? null)
-      setDraft('')
-      setReplyTarget(null)
-      onCountChange?.(1)
+    } catch (error) {
+      console.error(error)
+      showToast('Could not post your comment', 'error')
+      setIsSubmitting(false)
+      return
+    }
+
+    // It is posted from here on. What can still fail is showing it, and calling
+    // that "could not post" had people post the same thing twice.
+    setDraft('')
+    setReplyTarget(null)
+    onCountChange?.(1)
+    try {
 
       if (parent) {
         setComments((current) => bumpReplyCount(current, parent.id, 1))
@@ -361,7 +374,7 @@ const CommentThread = ({
       }
     } catch (error) {
       console.error(error)
-      showToast('Could not post your comment', 'error')
+      showToast('Comment posted, but the list could not be refreshed', 'info')
     } finally {
       setIsSubmitting(false)
     }
@@ -501,6 +514,7 @@ const CommentThread = ({
               id={`comment-input-${postId}`}
               ref={inputRef}
               value={draft}
+              maxLength={MAX_COMMENT_LENGTH}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 // Vietnamese and other input methods use Enter and Escape to

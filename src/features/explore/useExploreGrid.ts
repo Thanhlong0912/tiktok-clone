@@ -155,8 +155,9 @@ export default function useExploreGrid(query: string) {
    */
   const gridKey = `${activeTag}|${cleanQuery}`
   const isCurrentGrid = useIsCurrent(gridKey)
-  // A first page that came back short is also the last one.
-  const firstPageSize = activeTag ? TAG_PAGE_SIZE : isSearching ? SEARCH_PAGE_SIZE : DISCOVER_PAGE_SIZE
+  // A first page that came back short is also the last one, except on the
+  // discover grid (see loadMoreGrid).
+  const firstPageSize = activeTag ? TAG_PAGE_SIZE : isSearching ? SEARCH_PAGE_SIZE : 1
 
   const loadMoreGrid = useCallback(async () => {
     if (isPagingGrid || !hasMoreGrid || gridPosts.length < 1) return
@@ -182,7 +183,9 @@ export default function useExploreGrid(query: string) {
         const next = await fetchFeed('for-you', null, sessionRef.current, 24)
         if (!isCurrentGrid(gridKey)) return
         setDiscoverPosts((current) => current.concat(next))
-        setHasMoreGrid(next.length >= 24)
+        // Only an empty page is the end here: get_feed holds an author's third
+        // post back for a later one, so most pages are short.
+        setHasMoreGrid(next.length > 0)
       }
     } catch (error) {
       console.error(error)

@@ -80,18 +80,6 @@ export const pauseOtherVideos = (currentVideo: HTMLVideoElement | null, selector
   })
 }
 
-export const pauseAllVideos = (selector = 'video') => {
-  if (typeof document === 'undefined') {
-    return
-  }
-
-  document.querySelectorAll<HTMLVideoElement>(selector).forEach((video) => {
-    if (!isFloatingVideo(video)) {
-      video.pause()
-    }
-  })
-}
-
 export const pauseVideosDuringNavigation = (selector = 'video', durationMs = VIDEO_NAVIGATION_PAUSE_MS) => {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return

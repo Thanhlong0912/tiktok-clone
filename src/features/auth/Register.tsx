@@ -12,6 +12,7 @@ import { sendVerificationEmail } from '@/data/auth'
 import { authErrorMessage } from '@/domain/authError'
 import { isValidEmail } from '@/domain/email'
 import { findPasswordError } from '@/domain/password'
+import { MAX_NAME_LENGTH } from '@/domain/profile'
 import type { FieldError } from '@/ui/fieldError'
 
 
@@ -52,7 +53,7 @@ const Register = () => {
 
     try {
         setLoading(true)
-        const isSignedIn = await contextUser.register(name, email, password, await captcha.getToken())
+        const isSignedIn = await contextUser.register(name.trim(), email, password, await captcha.getToken())
         if (!isSignedIn) {
           setLoading(false)
           setSentTo(email.trim())
@@ -99,6 +100,7 @@ const Register = () => {
           label="Name"
           name="name"
           autoComplete="name"
+          maxLength={MAX_NAME_LENGTH}
           value={name}
           onChange={setName}
           error={errorFor('name')}

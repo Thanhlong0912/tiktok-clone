@@ -18,6 +18,7 @@ import MainLayout from '@/features/navigation/MainLayout'
 import MobileBottomNav from '@/features/navigation/MobileBottomNav'
 import { useUser } from '@/state/session'
 import { useGeneralStore } from '@/state/ui'
+import { useUnreadStore } from '@/state/unread'
 import { createBucketUrl } from '@/data/storage/mediaUrl'
 import {
   nextNotificationCursor,
@@ -108,6 +109,7 @@ export default function ActivityPage() {
               return false
             }
           )
+          if (isMarked) useUnreadStore.getState().clear()
           if (isMarked && !cancelled) {
             setItems((current) =>
               current.map((item) => (item.read_at ? item : { ...item, read_at: new Date().toISOString() }))

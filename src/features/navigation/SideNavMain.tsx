@@ -8,11 +8,13 @@ import { memo, useEffect, useState } from 'react'
 import { fetchFollowedAccounts } from '@/data/profiles'
 import { AccountPreview } from '@/domain/profile'
 import { AiFillHome, AiOutlineHome } from 'react-icons/ai'
+import { BiBell, BiSolidBell } from 'react-icons/bi'
 import { BsPerson, BsPersonFill } from 'react-icons/bs'
 import { IoCompass, IoCompassOutline, IoSettings, IoSettingsOutline } from 'react-icons/io5'
 import { RiUserFollowFill, RiUserFollowLine } from 'react-icons/ri'
 import MenuItem from './MenuItem'
 import MenuItemFollow from './MenuItemFollow'
+import useUnreadCount from './useUnreadCount'
 
 const SideNavMain = () => {
   const setRandomUsers = useGeneralStore((state) => state.setRandomUsers)
@@ -22,9 +24,10 @@ const SideNavMain = () => {
   const pathname = usePathname()
   const router = useRouter()
   const feedKind = usePostStore((state) => state.feedKind)
+  const unreadCount = useUnreadCount()
   const [followingUsers, setFollowingUsers] = useState<AccountPreview[]>([])
 
-  useEffect(() => { setRandomUsers() }, [])
+  useEffect(() => { setRandomUsers() }, [setRandomUsers])
 
   useEffect(() => {
     const userId = contextUser?.user?.id
@@ -65,7 +68,7 @@ const SideNavMain = () => {
       className={`
         fixed z-20 h-full overflow-auto border-r border-line bg-surface pt-[70px]
         lg:border-r-0
-        ${pathname === '/' ? 'w-0 lg:w-[300px]' : 'lg:w-[220px]'}
+        ${pathname === '/' ? 'lg:w-[300px]' : 'lg:w-[220px]'}
       `}
     >
       <div className="mx-auto w-[55px] pb-24 lg:w-full lg:px-2">
@@ -97,6 +100,16 @@ const SideNavMain = () => {
         />
         {contextUser?.user?.id ? (
           <>
+            {/* The bottom nav is for phones, so without this nothing on a
+                larger screen led to the notifications. */}
+            <MenuItem
+              label="Activity"
+              href="/activity"
+              icon={BiBell}
+              iconActive={BiSolidBell}
+              active={pathname === '/activity'}
+              badge={unreadCount}
+            />
             <MenuItem
               label="Profile"
               href={`/profile/${contextUser.user.id}`}
