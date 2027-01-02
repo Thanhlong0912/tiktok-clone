@@ -6,15 +6,14 @@ const nextConfig = {
     APP_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   },
   poweredByHeader: false,
-  // The app uses plain <img>, so nothing needs /_next/image, and known holes in
-  // it (see docs/audit-2027-01-02.md) are only closed in later major versions.
+  // The app uses plain <img>, so nothing needs /_next/image.
   images: { unoptimized: true },
-  webpack: (config) => {
-    // image-js, used for profile pictures, asks for this native module when it
-    // finds itself in Node. It is not installed and the browser has its own.
-    config.externals.push('canvas')
-    return config
-  },
+  // Wait for the link preview tags for everyone, as Next 13 did. By default only
+  // crawlers Next knows get them in <head>, which leaves out Zalo and Telegram.
+  htmlLimitedBots: /.*/,
+  // `next dev` would otherwise write an AGENTS.md into the repository.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {

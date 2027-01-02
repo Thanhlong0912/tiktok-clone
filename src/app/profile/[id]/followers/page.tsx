@@ -1,5 +1,5 @@
 import FollowersPage from '@/features/profile/FollowersPage'
 
-export default function Page({ params }: { params: { id: string } }) {
-  return <FollowersPage params={params} />
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  return <FollowersPage params={await params} />
 }

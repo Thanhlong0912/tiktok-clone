@@ -10,7 +10,7 @@ interface FloatingPlayerOptions {
 
 /** Picture-in-picture for one <video>. */
 export default function useFloatingPlayer(
-  videoRef: RefObject<HTMLVideoElement>,
+  videoRef: RefObject<HTMLVideoElement | null>,
   { videoKey, onChange, onError }: FloatingPlayerOptions
 ) {
   const [isFloatingPlayerSupported, setIsFloatingPlayerSupported] = useState<boolean>(false)

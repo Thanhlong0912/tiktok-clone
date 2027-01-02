@@ -55,7 +55,7 @@ describe('public API routes', () => {
     })
 
   it('gives a cursor only when the page was full', async () => {
-    const context = { params: { postId: ID } }
+    const context = { params: Promise.resolve({ postId: ID }) }
     answer([{ id: ID, created_at: TS }])
     expect((await (await reads.readPostComments(get('?limit=1'), context)).json()).next).toBe(`${TS}~${ID}`)
 
@@ -91,7 +91,7 @@ describe('public API routes', () => {
 
   it('says 404 for a post that does not exist', async () => {
     answer([])
-    const response = await reads.readPost(get(), { params: { postId: ID } })
+    const response = await reads.readPost(get(), { params: Promise.resolve({ postId: ID }) })
     expect(response.status).toBe(404)
     expect((await response.json()).error.code).toBe('not_found')
   })

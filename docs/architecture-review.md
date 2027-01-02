@@ -49,7 +49,7 @@ theo cột, logic thuần tách khỏi `libs/supabase` để test được.
 | 4 | Phản hồi về muộn ghi đè dữ liệu mới (đổi tab feed, mở bài/hồ sơ khác, "Load more", đăng xuất) | 4 test mới đều fail trên code cũ | Đã sửa |
 | 5 | `get_feed` đọc toàn bộ lịch sử xem ở mỗi trang | Người xem 99.830 video: đọc đủ 99.830 dòng mỗi lần | Đã sửa, 0013 áp dụng ngày 26/12/2026 |
 | 6 | Trình cắt ảnh nằm trong layout gốc, trang nào cũng tải | Khoảng 148 kB gzip | Đã sửa |
-| 7 | Next.js 13.5.4 có cảnh báo bảo mật mức critical | `npm audit`: 11 lỗ hổng, 1 critical, 4 high | Chưa làm, cần nâng cấp riêng |
+| 7 | Next.js 13.5.4 có cảnh báo bảo mật mức critical | `npm audit`: 11 lỗ hổng, 1 critical, 4 high | Đã sửa: Next.js 16.5.3, `npm audit` còn 0 |
 
 ## 3. Những gì đã thay đổi
 

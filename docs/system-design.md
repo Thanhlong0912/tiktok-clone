@@ -234,5 +234,5 @@ Quay lui: deploy bản trước là đủ cho phần code. Nếu cần bỏ 0018
 - Từ khóa 2 ký tự quá ngắn cho index trigram nên vẫn đọc cả bảng.
 - Khóa anon là công khai, nên ai cố ý vẫn gọi được PostgREST trực tiếp. Chặn lưu lượng ở
   mức đó cần tường lửa trước database, không phải thay đổi trong app.
-- Nâng cấp Next.js lên bản chính mới hơn (13.5.11 là bản vá cuối của nhánh 13), sinh kiểu từ database.
+- Sinh kiểu từ database.
 - Các lỗi và rủi ro còn lại: [audit-2027-01-02.md](audit-2027-01-02.md).

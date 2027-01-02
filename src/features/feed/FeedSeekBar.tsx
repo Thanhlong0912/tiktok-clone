@@ -1,7 +1,7 @@
 import { RefObject, useEffect, useState } from 'react'
 
 type FeedSeekBarProps = {
-  videoRef: RefObject<HTMLVideoElement>
+  videoRef: RefObject<HTMLVideoElement | null>
 }
 
 /**

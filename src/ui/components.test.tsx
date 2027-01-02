@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
-import type { ReactNode } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { showToast } from '@/browser/toast'
 import AsyncContent from './AsyncContent'

@@ -19,7 +19,7 @@ interface CaptionTrackOptions {
 
 /** The subtitle track of one player: finding it, loading it, showing or hiding it. */
 export default function useCaptionTrack(
-  videoRef: RefObject<HTMLVideoElement>,
+  videoRef: RefObject<HTMLVideoElement | null>,
   { postId, postIsImage, videoKey, shouldLoad = true }: CaptionTrackOptions
 ) {
   const [captionsState, setCaptionsState] = useState<CaptionsState>('unknown')

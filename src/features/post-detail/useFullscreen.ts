@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react'
 
 export default function useFullscreen(
-  playerRef: RefObject<HTMLElement>,
-  videoRef: RefObject<HTMLVideoElement>
+  playerRef: RefObject<HTMLElement | null>,
+  videoRef: RefObject<HTMLVideoElement | null>
 ) {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false)
 
