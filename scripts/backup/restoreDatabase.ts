@@ -77,5 +77,10 @@ export const restoreDatabase = (env: Record<string, string>, backup: string): vo
                  from pg_tables where schemaname = 'public'); end $$`,
         '-f', path.join(backup, 'data.sql'),
         '-c', checks(manifest.rows),
+        // A backup from before migration 0023 has no verifications, and without
+        // one every account in it would be pending. Otherwise this adds nothing.
+        '-c', `insert into public.email_verifications (user_id, verified_at, email_set_at)
+               select id, email_confirmed_at, coalesce(created_at, now()) from auth.users
+               on conflict (user_id) do nothing`,
     ])
 }

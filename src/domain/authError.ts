@@ -1,6 +1,7 @@
 const MESSAGES: Record<string, string> = {
   // The same answer for an unknown email and a wrong password.
   invalid_credentials: 'Incorrect email or password',
+  email_not_confirmed: 'Your email address has not been verified yet. Please check your inbox, or ask for a new link.',
   captcha_failed: 'We could not check that you are human. Please try again.',
   over_email_send_rate_limit: 'Too many emails have been sent. Please try again later.',
   over_request_rate_limit: 'Too many attempts. Please try again later.',

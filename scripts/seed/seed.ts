@@ -206,6 +206,15 @@ const main = async () => {
         true
     )
 
+    // No inbox to open a link in, so they are made active here (0023).
+    await insertAll(
+        db,
+        'email_verifications',
+        createdIds.map((id) => ({ user_id: id, verified_at: new Date().toISOString() })),
+        'user_id',
+        true
+    )
+
     // Authors are seeded accounts only (so --clean cascades everything away);
     // actors additionally include real accounts, which follow and watch.
     const authorIds = createdIds

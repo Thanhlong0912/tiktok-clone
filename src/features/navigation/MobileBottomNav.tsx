@@ -6,6 +6,8 @@ import { IoCompass, IoCompassOutline, IoAdd } from 'react-icons/io5'
 import { BiBell, BiSolidBell } from 'react-icons/bi'
 import { BsPersonFill, BsPerson } from 'react-icons/bs'
 import { memo, useEffect, useState } from 'react'
+import { showToast } from '@/browser/toast'
+import { UPLOAD_BLOCKED_MESSAGE } from '@/domain/accountStatus'
 import { useUser } from '@/state/session'
 import { useGeneralStore } from '@/state/ui'
 import { fetchUnreadNotificationCount } from '@/data/notifications'
@@ -39,8 +41,11 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
     router.push(target)
   }
 
+  const isPending = user?.accountStatus === 'PENDING'
+
   /** The upload page waits for the same flag, so it can settle this itself. */
   const goToUpload = () => {
+    if (isPending) return showToast(UPLOAD_BLOCKED_MESSAGE, 'error')
     if (!user?.id && !isCheckingUser) {
       setIsLoginOpen(true)
       return
@@ -98,7 +103,9 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
 
         <button
           onClick={() => goToUpload()}
-          className="flex justify-center pb-1"
+          // Not `disabled`: pressing it has to say why.
+          aria-disabled={isPending || undefined}
+          className="flex justify-center pb-1 aria-disabled:opacity-50"
           aria-label="Upload"
         >
           <span className="relative inline-flex h-8 w-[46px] items-center justify-center rounded-lg bg-white">

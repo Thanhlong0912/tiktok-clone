@@ -10,6 +10,7 @@ import Button from '@/ui/Button'
 import ClientOnly from '@/ui/ClientOnly'
 import { SkeletonRows } from '@/ui/Skeleton'
 import StateMessage from '@/ui/StateMessage'
+import EmailVerificationNotice from '@/features/auth/EmailVerificationNotice'
 import MobileBottomNav from '@/features/navigation/MobileBottomNav'
 import MainLayout from '@/features/navigation/MainLayout'
 import { useUser } from '@/state/session'
@@ -241,6 +242,11 @@ const PrivacySettingsPage = () => {
                   : null
               }
             >
+              {user?.accountStatus === 'PENDING' ? (
+                <div className="mt-6 rounded-xl border border-line p-4">
+                  <EmailVerificationNotice />
+                </div>
+              ) : null}
               {section('blocked', blocked)}
               {section('muted', muted)}
               <DeleteAccount />

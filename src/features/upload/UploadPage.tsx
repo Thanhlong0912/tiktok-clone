@@ -17,6 +17,8 @@ import UploadDropZone from './UploadDropZone'
 import useImagePick from './useImagePick'
 import useVideoPick, { MAX_VIDEO_DURATION_LABEL } from './useVideoPick'
 import ThumbnailStrip from './ThumbnailStrip'
+import { UPLOAD_BLOCKED_MESSAGE } from '@/domain/accountStatus'
+import EmailVerificationNotice from '@/features/auth/EmailVerificationNotice'
 import { useUser } from '@/state/session'
 import { publishPost, UnconfirmedPostError, type UnconfirmedPost } from '@/services/publishPost'
 import UploadLayout from '@/features/navigation/UploadLayout'
@@ -175,6 +177,8 @@ const UploadPage = () => {
                 showToast('Connection lost. Press Post again to check whether your post went through.', 'error')
             } else {
                 showToast('Upload failed. Please try again.', 'error')
+                // Refused because the account is pending? The page then says so.
+                void contextUser?.checkUser()
             }
         } finally {
             // Was set false only on the happy path AFTER router.push, so a
@@ -197,6 +201,17 @@ const UploadPage = () => {
         <div className="flex w-full items-center justify-center py-24">
           <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-tiktok" />
         </div>
+      </UploadLayout>
+    )
+  }
+
+  if (contextUser?.user?.accountStatus === 'PENDING') {
+    return (
+      <UploadLayout>
+        <main className="mx-auto my-8 w-full max-w-[560px] rounded-2xl border border-line bg-surface-elevated p-6 shadow-rail">
+          <h1 className="mb-4 text-[24px] font-bold tracking-tight text-ink">Upload</h1>
+          <EmailVerificationNotice message={UPLOAD_BLOCKED_MESSAGE} />
+        </main>
       </UploadLayout>
     )
   }

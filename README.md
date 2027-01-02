@@ -180,8 +180,11 @@ This app uses Supabase for Postgres, Auth and Storage. Before running it:
      read one page from an index instead of every post under the tag, suggested
      accounts start from the last 14 days of posts, and pg_cron's own run log is
      kept for 7 days instead of forever.
+   - `0023_email_verification.sql` — **required.** An account is PENDING until its
+     email address is verified, and the database refuses its uploads until then.
+     Run it **before** step 3: accounts that had confirmed their address stay active.
 2. **Upload the default avatar.** In Storage → `media`, upload an image named exactly `placeholder-avatar.png`. New profiles point at it until the user picks their own picture. The name must match `NEXT_PUBLIC_PLACEHOLDER_DEAFULT_IMAGE_ID` in `.env` and the default in `handle_new_user()` — extension included.
-3. **Disable email confirmation.** Auth → Providers → Email → turn off "Confirm email", so registering signs the user in straight away. If you leave it on, registration will ask the user to confirm their address first.
+3. **Disable email confirmation.** Auth → Providers → Email → turn off "Confirm email", so a new account can be used before its address is verified. Migration 0023 keeps track of who has verified and blocks uploads until then. If you leave it on, nobody can log in before opening the emailed link. Then set the addresses and the template as described under [Email](docs/operations.md#email), or the links go to the wrong site.
 4. **Fill in `.env`.** Copy `.env.example` to `.env` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Project settings → API.
 
 ## Getting Started
@@ -190,6 +193,13 @@ First, run the development server:
 
 ```bash
 npm run dev
+```
+
+`npm run dev` uses the staging project. To run everything on this computer instead, with a mailbox that catches
+every email (needs Docker and the Supabase CLI):
+
+```bash
+npm run dev:local
 ```
 
 ### Seed data (development only)
