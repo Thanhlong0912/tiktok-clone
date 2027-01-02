@@ -17,6 +17,7 @@ import {
 import { shouldCheckUser, type VerifiedUser } from '@/data/authUser';
 import { fetchProfile } from '@/data/profiles';
 import { setHasViewer } from '@/data/viewerSignals';
+import { showToast } from '@/browser/toast';
 import type { User } from '@/domain/profile';
 import { usePostStore } from './posts';
 
@@ -161,6 +162,7 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       router.refresh()
     } catch (error) {
       console.error(error);
+      showToast('Could not log out. Check your connection and try again.', 'error')
     }
   }, [router]);
 

@@ -27,6 +27,8 @@ const TopNav = () => {
   const menuRef = useRef<HTMLDivElement | null>(null)
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const searchRef = useRef<HTMLDivElement | null>(null)
+  // Answers can arrive out of order, or after the field was cleared.
+  const latestQueryRef = useRef<string>('')
   const setIsLoginOpen = useGeneralStore((state) => state.setIsLoginOpen)
   const setIsEditProfileOpen = useGeneralStore((state) => state.setIsEditProfileOpen)
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([])
@@ -58,11 +60,12 @@ const TopNav = () => {
   }, [searchQuery])
 
   const clearSearch = () => {
+    latestQueryRef.current = ''
     setSearchProfiles([])
     setSearchQuery('')
   }
 
-  useEffect(() => { setIsEditProfileOpen(false) }, [])
+  useEffect(() => { setIsEditProfileOpen(false) }, [setIsEditProfileOpen])
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent | FocusEvent) => {
@@ -82,16 +85,16 @@ const TopNav = () => {
   // useMemo is load-bearing: this used to be created fresh on every render, so
   // each keystroke got its own debounce timer starting from zero and every one
   // of them fired. It was one query per character, just 500ms late.
-  const handleSearchName = useMemo(() => debounce(async (event: { target: { value: string } }) => {
-    if (event.target.value == "") return setSearchProfiles([])
+  const handleSearchName = useMemo(() => debounce(async (query: string) => {
+    if (query !== latestQueryRef.current) return
+    if (query === '') return setSearchProfiles([])
 
     try {
-        const result = await searchAccounts(event.target.value)
-        if (result) return setSearchProfiles(result)
-        setSearchProfiles([])
+        const result = await searchAccounts(query)
+        if (query === latestQueryRef.current) setSearchProfiles(result ?? [])
     } catch (error) {
         console.error(error)
-        setSearchProfiles([])
+        if (query === latestQueryRef.current) setSearchProfiles([])
     }
   }, 500), [])
 
@@ -138,7 +141,8 @@ const TopNav = () => {
             onChange={(event) => {
               setSearchQuery(event.target.value)
               setIsSearchOpen(true)
-              handleSearchName(event)
+              latestQueryRef.current = event.target.value
+              handleSearchName(event.target.value)
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.nativeEvent.isComposing && searchQuery.trim()) {

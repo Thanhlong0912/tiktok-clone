@@ -98,7 +98,7 @@ export const readCommentReplies = publicRoute({
   ttl: 15,
   read: async (query, path) => {
     const id = parseUuid(path.commentId)
-    return id === null ? null : readKeyset('get_comment_replies', { p_parent_id: id }, query, 10, 50)
+    return id === null ? null : readKeyset('get_comment_replies', { p_parent_id: id }, query, 10, 30)
   },
 })
 

@@ -58,6 +58,13 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
   const postsByUser = usePostStore((state) => state.postsByUser)
   const setPostById = usePostStore((state) => state.setPostById)
   const setPostsByUser = usePostStore((state) => state.setPostsByUser)
+  const hasMoreUserPosts = usePostStore((state) => state.hasMoreUserPosts)
+  const loadMoreUserPosts = usePostStore((state) => state.loadMoreUserPosts)
+
+  // The address names an author too, but links from Activity and from the
+  // moderation queue put somebody else there. Block, mute and the list behind
+  // up and down have to follow the post itself.
+  const authorId = postById?.id === params.postId ? postById.user_id : params.userId
 
   const [isCommentsOpen, setIsCommentsOpen] = useState<boolean>(false)
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
@@ -94,8 +101,22 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
     // previous post's thread stayed on screen under the new video until the
     // next fetch resolved.
     setPostById(params.postId)
-    setPostsByUser(params.userId)
-  }, [params.postId, params.userId, setPostById, setPostsByUser])
+  }, [params.postId, setPostById])
+
+  // Only once the post is here, and not when the list already holds it: that
+  // would cut a list the viewer has paged through back to its first page.
+  const isAuthorKnown = postById?.id === params.postId
+  useEffect(() => {
+    if (!isAuthorKnown) return
+    if (usePostStore.getState().postsByUser.some((post) => post.id === params.postId)) return
+    setPostsByUser(authorId).catch((error) => console.error(error))
+  }, [authorId, isAuthorKnown, params.postId, setPostsByUser])
+
+  // So that "down" does not stop at the end of a page.
+  useEffect(() => {
+    const index = postsByUser.findIndex((post) => post.id === params.postId)
+    if (hasMoreUserPosts && index >= 0 && index >= postsByUser.length - 2) void loadMoreUserPosts()
+  }, [hasMoreUserPosts, loadMoreUserPosts, params.postId, postsByUser])
 
   useEffect(() => {
     if (shouldOpenCommentsMode) {
@@ -139,7 +160,7 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
   const { isPaused, isSlideshowPaused, mediaFailed, slideIndex, setSlideIndex, togglePlay } = player
   const { canGoUp, canGoDown, goUp, goDown, handleVideoEnded, closePostDetail } = usePostNavigation({
     postId: params.postId,
-    userId: params.userId,
+    userId: authorId,
     postsByUser,
     detailSource,
     isAutoScrollEnabledRef,
@@ -177,7 +198,7 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
       await deletePost(params.postId)
       // The feed is not reloaded on the way back, so it would still show it.
       removePost(params.postId)
-      router.push(`/profile/${params.userId}`)
+      router.push(`/profile/${authorId}`)
     } catch (error) {
       console.error(error)
       showToast('Could not delete this post', 'error')
@@ -231,6 +252,10 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
 
   if (postByIdStatus === 'missing') {
     return <PostUnavailable onGoBack={closePostDetail} />
+  }
+  // With a copy from the feed on screen, a failed refresh changes nothing.
+  if (postByIdStatus === 'error' && !postById) {
+    return <PostUnavailable onGoBack={closePostDetail} onRetry={() => void setPostById(params.postId)} />
   }
 
   const commentsPanel = postById ? (
@@ -448,7 +473,7 @@ const PostDetail = ({ params }: { params: { userId: string; postId: string } }) 
                     isAutoScrollEnabled={isAutoScrollEnabled}
                     onAutoScrollChange={changeAutoScroll}
                     postId={params.postId}
-                    postUserId={params.userId}
+                    postUserId={authorId}
                     mediaKind={postIsImage ? 'image' : 'video'}
                     qualityLabel={resolutionLabel(postById?.width, postById?.height)}
                     isFloatingPlayerSupported={isFloatingPlayerSupported}

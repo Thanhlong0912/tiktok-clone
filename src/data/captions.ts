@@ -74,11 +74,6 @@ export async function deletePostCaptions(postId: string): Promise<string[]> {
   return (data ?? []).map((caption) => caption.storage_key)
 }
 
-/** Lets the uploader's own post show its new track without a reload. */
-export function primePostCaptions(postId: string, captions: PostCaption[]) {
-  captionsByPost.set(postId, captions)
-}
-
 /**
  * Fetches the .vtt and hands back a blob: URL.
  *

@@ -1,4 +1,4 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+A TikTok clone built with [Next.js](https://nextjs.org/) and [Supabase](https://supabase.com/).
 
 ## Architecture
 
@@ -183,6 +183,13 @@ This app uses Supabase for Postgres, Auth and Storage. Before running it:
    - `0023_email_verification.sql` — **required.** An account is PENDING until its
      email address is verified, and the database refuses its uploads until then.
      Run it **before** step 3: accounts that had confirmed their address stay active.
+   - `0024_narrow_write_access.sql` — **required.** Takes back write access the app
+     never uses. Without it, a signed-in account calling the API directly can change
+     other posts' counters, move subtitles onto someone else's post, store text of any
+     length, and comment on or follow an account that blocked it.
+   - `0025_page_profile_tabs.sql` — lets the Liked, Saved and Reposts tabs load past
+     their first 24 posts. Apply it **before** deploying the app version that has
+     "Load more" there, or those pages can skip posts.
 2. **Upload the default avatar.** In Storage → `media`, upload an image named exactly `placeholder-avatar.png`. New profiles point at it until the user picks their own picture. The name must match `NEXT_PUBLIC_PLACEHOLDER_DEAFULT_IMAGE_ID` in `.env` and the default in `handle_new_user()` — extension included.
 3. **Disable email confirmation.** Auth → Providers → Email → turn off "Confirm email", so a new account can be used before its address is verified. Migration 0023 keeps track of who has verified and blocks uploads until then. If you leave it on, nobody can log in before opening the emailed link. Then set the addresses and the template as described under [Email](docs/operations.md#email), or the links go to the wrong site.
 4. **Fill in `.env`.** Copy `.env.example` to `.env` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Project settings → API.
@@ -234,19 +241,5 @@ command line tools, or `TEST_DATABASE_URL` pointing at an empty database.
 
 You can start editing the page by modifying `src/features/feed/FeedPage.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+`npm run lint` runs ESLint with the Next.js rules. CI runs it with the type check, the tests, the build and the
+database tests.

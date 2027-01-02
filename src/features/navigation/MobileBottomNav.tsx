@@ -5,12 +5,12 @@ import { AiFillHome, AiOutlineHome } from 'react-icons/ai'
 import { IoCompass, IoCompassOutline, IoAdd } from 'react-icons/io5'
 import { BiBell, BiSolidBell } from 'react-icons/bi'
 import { BsPersonFill, BsPerson } from 'react-icons/bs'
-import { memo, useEffect, useState } from 'react'
+import { memo } from 'react'
 import { showToast } from '@/browser/toast'
 import { UPLOAD_BLOCKED_MESSAGE } from '@/domain/accountStatus'
 import { useUser } from '@/state/session'
 import { useGeneralStore } from '@/state/ui'
-import { fetchUnreadNotificationCount } from '@/data/notifications'
+import useUnreadCount from './useUnreadCount'
 
 interface MobileBottomNavProps {
   /** Rendered over a dark video feed (transparent bg) vs. a normal page (solid bg). */
@@ -53,21 +53,7 @@ const MobileBottomNav = ({ variant = 'solid' }: MobileBottomNavProps) => {
     router.push('/upload')
   }
 
-  const [unreadCount, setUnreadCount] = useState<number>(0)
-
-  useEffect(() => {
-    if (!user?.id) {
-      setUnreadCount(0)
-      return
-    }
-
-    let active = true
-    fetchUnreadNotificationCount()
-      .then((count) => { if (active) setUnreadCount(count) })
-      .catch(() => null)
-
-    return () => { active = false }
-  }, [user?.id, pathname])
+  const unreadCount = useUnreadCount()
 
   const isHome = pathname === '/'
   const isExplore = pathname === '/explore'

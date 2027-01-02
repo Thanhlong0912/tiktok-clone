@@ -290,8 +290,8 @@ const VideoOptionsMenu = ({
 
                 {showCaptions ? (
                   <button
-                    role="menuitem"
-                    aria-pressed={isCaptionsEnabled}
+                    role="menuitemcheckbox"
+                    aria-checked={isCaptionsEnabled}
                     onClick={(event) => {
                       event.stopPropagation()
                       toggleCaptions()

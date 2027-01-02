@@ -126,13 +126,11 @@ const ImageSlideshow = ({
 
     const safeSpeed = speed > 0 ? speed : 1
     const timer = window.setTimeout(() => {
-      setActiveIndex((current) => {
-        const isLastSlide = current >= slides.length - 1
-        if (isLastSlide) {
-          onCycleCompleteRef.current?.()
-        }
-        return isLastSlide ? 0 : current + 1
-      })
+      // Not inside setActiveIndex: React may run an updater more than once, and
+      // the end of a cycle moves the feed on by a post.
+      const isLastSlide = activeIndex >= slides.length - 1
+      setActiveIndex(isLastSlide ? 0 : activeIndex + 1)
+      if (isLastSlide) onCycleCompleteRef.current?.()
     }, slideDurationMs / safeSpeed)
 
     return () => window.clearTimeout(timer)

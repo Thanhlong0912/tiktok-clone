@@ -35,6 +35,9 @@ export interface CommentNode {
   }
 }
 
+/** What the box accepts. The database allows more, see migration 0024. */
+export const MAX_COMMENT_LENGTH = 500
+
 export interface CommentCursor {
   ts: string
   id: string
